@@ -38,8 +38,16 @@ x-flagsmith-env: &flagsmith-env
   # For production, connect a dedicated warehouse.
   EXPERIMENTATION_ENABLED: 'true'
 
+  # FlagKit: Flagsmith blocks webhook URLs that resolve to private IPs (SSRF
+  # protection). Exempt ONLY our backend's in-network alias so the bootstrap
+  # can register http://backend.flagkit.local:4000/api/flagsmith/webhook.
+  SSRF_ALLOWED_HOSTS: backend.flagkit.local
+
 volumes:
   pgdata:
+  mongodata:
+  # Shared between bootstrap (writes the generated keys) and backend (reads them).
+  flagkit-config:
 
 services:
   postgres:
@@ -48,7 +56,6 @@ services:
     environment:
       POSTGRES_PASSWORD: password
       POSTGRES_DB: flagsmith
-    container_name: flagsmith_postgres
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -96,4 +103,84 @@ services:
       migrate-db:
         condition: service_completed_successfully
     command: run-task-processor
+
+  # ---------------------------------------------------------------------------
+  # FlagKit MERN services
+  # ---------------------------------------------------------------------------
+
+  mongodb:
+    image: mongo:7
+    restart: unless-stopped
+    ports:
+      - 27017:27017
+    volumes:
+      - mongodata:/data/db
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', 'db.adminCommand("ping").ok']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  # One-shot seeder: waits for Flagsmith, creates admin/org/project/flags/
+  # segments/server key/webhook, then writes the keys to ./.env (for the host
+  # CLI) and to the flagkit-config volume (for the backend). Idempotent.
+  bootstrap:
+    build:
+      context: .
+      dockerfile: bootstrap/Dockerfile
+    restart: on-failure
+    environment:
+      FLAGSMITH_URL: http://flagsmith:8000
+      FLAGSMITH_HOST_URL: http://localhost:8000
+      # Hostname needs a dotted name: Flagsmith validates webhook URLs.
+      FLAGSMITH_WEBHOOK_URL: http://backend.flagkit.local:4000/api/flagsmith/webhook
+      FLAGKIT_ENV_FILE: /repo/.env
+      FLAGKIT_CONFIG_FILE: /config/flagkit.env
+    volumes:
+      - .:/repo
+      - flagkit-config:/config
+    depends_on:
+      flagsmith:
+        condition: service_healthy
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    ports:
+      - 4000:4000
+    environment:
+      MONGO_URL: mongodb://mongodb:27017/flagkit
+      FLAGSMITH_API_URL: http://flagsmith:8000/api/v1/
+      FLAGKIT_ENV_FILE: /config/flagkit.env
+      CORS_ORIGIN: http://localhost:5173,http://127.0.0.1:5173
+    volumes:
+      - flagkit-config:/config:ro
+    networks:
+      default:
+        aliases:
+          - backend.flagkit.local
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      # Only "started": the backend serves schema defaults and picks up the
+      # server key as soon as bootstrap writes it, so it never blocks on it.
+      bootstrap:
+        condition: service_started
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
+    ports:
+      - 5173:5173
+    environment:
+      # Browser-side URLs (the React app runs in the user's browser).
+      VITE_API_URL: http://localhost:4000
+      VITE_FLAGSMITH_URL: http://localhost:8000
+    depends_on:
+      - backend
 
