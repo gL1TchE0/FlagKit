@@ -10,6 +10,8 @@ Flagsmith (:8000) ──webhook──▶ Express (:4000) ──SSE──▶ Reac
 
 Flagsmith runs **unmodified** from its official Docker image. Everything talks to it through its REST Management API, webhooks and the `flagsmith-nodejs` SDK.
 
+> **Testing the whole stack?** Follow **[TESTING.md](TESTING.md)**, a step-by-step walkthrough from a fresh clone.
+
 ## Quickstart
 
 ```bash
