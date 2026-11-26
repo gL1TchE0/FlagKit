@@ -9,7 +9,11 @@ export type FlagName =
   | "vip_banner"
   | "pro_analytics"
   | "app_config"
-  | "maintenance_mode";
+  | "maintenance_mode"
+  | "new_checkout_flow"
+  | "test"
+  | "test2"
+  | "test3";
 
 /** Remote-config value type of each flag (`null` for pure on/off flags). */
 export interface FlagValues {
@@ -36,6 +40,26 @@ export interface FlagValues {
    * @origin schema + Flagsmith
    */
   maintenance_mode: null;
+  /**
+   * Enables redesigned checkout funnel
+   * @origin schema + Flagsmith
+   */
+  new_checkout_flow: null;
+  /**
+   * Feature flag: test
+   * @origin schema + Flagsmith
+   */
+  test: string;
+  /**
+   * Feature flag: test2
+   * @origin schema + Flagsmith
+   */
+  test2: string;
+  /**
+   * Feature flag: test3
+   * @origin schema + Flagsmith
+   */
+  test3: string;
 }
 
 export interface FlagState<K extends FlagName = FlagName> {

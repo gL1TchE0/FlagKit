@@ -12,9 +12,10 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { connect } = require("./lib/context");
-const { loadSchema } = require("./lib/schema");
+const { loadSchema, SCHEMA_PATH } = require("./lib/schema");
 
 const OUT_FILE = path.resolve(__dirname, "../shared/flags.types.d.ts");
+const SCHEMA_FILE = SCHEMA_PATH;
 
 // ---- value -> TypeScript type ------------------------------------------------
 const IDENT = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
@@ -170,6 +171,48 @@ async function main() {
   console.log(`Pulled ${rows.length} flags from ${hostUrl} (project ${projectId})`);
   for (const r of rows) console.log(`  ${r.name.padEnd(20)} ${(r.type.includes("\n") ? "{…}" : r.type).padEnd(8)}  ${r.live}`);
   console.log(`\n${current === output ? "No changes:" : "Wrote"} ${path.relative(process.cwd(), OUT_FILE)}`);
+
+  // Synchronize new/updated flags back to shared/flags.schema.json
+  let schemaModified = false;
+  const updatedSchema = { ...schema };
+
+  for (const name of names) {
+    const feature = byName.get(name);
+    if (!feature) continue;
+    const state = envStateByFeature.get(feature.id);
+    const liveVal = state?.feature_state_value ?? null;
+    const isEnabled = state?.enabled ?? false;
+
+    if (!updatedSchema[name]) {
+      // Flag exists in Flagsmith but not in schema -> infer schema definition
+      let type = "boolean";
+      let defaultValue = null;
+
+      if (liveVal !== null && liveVal !== "") {
+        const parsed = parseMaybeJson(liveVal);
+        if (typeof parsed === "object" && parsed !== null) {
+          type = "json";
+          defaultValue = parsed;
+        } else {
+          type = "string";
+          defaultValue = String(liveVal);
+        }
+      }
+
+      updatedSchema[name] = {
+        type,
+        defaultEnabled: isEnabled,
+        defaultValue,
+        description: feature.description || `Feature flag: ${name}`,
+      };
+      schemaModified = true;
+    }
+  }
+
+  if (schemaModified) {
+    fs.writeFileSync(SCHEMA_FILE, JSON.stringify(updatedSchema, null, 2) + "\n");
+    console.log(`Updated ${path.relative(process.cwd(), SCHEMA_FILE)} with new flags from Flagsmith.`);
+  }
 }
 
 main().catch((err) => {

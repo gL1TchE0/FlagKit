@@ -14,7 +14,10 @@
   "app_config": {
     "type": "json",
     "defaultEnabled": true,
-    "defaultValue": { "maxItems": 5, "accentColor": "#6366f1" },
+    "defaultValue": {
+      "maxItems": 5,
+      "accentColor": "#6366f1"
+    },
     "description": "Dynamic remote configuration JSON payload"
   },
   "maintenance_mode": {
@@ -22,5 +25,29 @@
     "defaultEnabled": false,
     "defaultValue": null,
     "description": "Emergency global kill-switch locking the workspace"
+  },
+  "new_checkout_flow": {
+    "type": "boolean",
+    "defaultEnabled": false,
+    "defaultValue": null,
+    "description": "Enables redesigned checkout funnel"
+  },
+  "test": {
+    "type": "string",
+    "defaultEnabled": false,
+    "defaultValue": "0",
+    "description": "Feature flag: test"
+  },
+  "test2": {
+    "type": "string",
+    "defaultEnabled": false,
+    "defaultValue": "1",
+    "description": "Feature flag: test2"
+  },
+  "test3": {
+    "type": "string",
+    "defaultEnabled": false,
+    "defaultValue": "2",
+    "description": "Feature flag: test3"
   }
 }
