@@ -1,0 +1,26 @@
+{
+  "vip_banner": {
+    "type": "string",
+    "defaultEnabled": false,
+    "defaultValue": "Welcome to the Standard Tier",
+    "description": "Controls top announcement banner text"
+  },
+  "pro_analytics": {
+    "type": "boolean",
+    "defaultEnabled": false,
+    "defaultValue": null,
+    "description": "Unlocks MongoDB analytics panel for Pro users or global toggle"
+  },
+  "app_config": {
+    "type": "json",
+    "defaultEnabled": true,
+    "defaultValue": { "maxItems": 5, "accentColor": "#6366f1" },
+    "description": "Dynamic remote configuration JSON payload"
+  },
+  "maintenance_mode": {
+    "type": "boolean",
+    "defaultEnabled": false,
+    "defaultValue": null,
+    "description": "Emergency global kill-switch locking the workspace"
+  }
+}
