@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const SCHEMA_PATH = process.env.FLAGKIT_SCHEMA_PATH || path.resolve(__dirname, "../../shared/flags.schema.json");
-const VALID_TYPES = new Set(["string", "boolean", "json"]);
+const VALID_TYPES = new Set(["string", "boolean", "number", "json"]);
 
 function loadSchema(file = SCHEMA_PATH) {
   const schema = JSON.parse(fs.readFileSync(file, "utf8"));
@@ -14,6 +14,7 @@ function loadSchema(file = SCHEMA_PATH) {
     if (!/^[a-z0-9_]+$/.test(name)) throw new Error(`Invalid flag name "${name}" (use lower_snake_case)`);
     if (!VALID_TYPES.has(def.type)) throw new Error(`Flag "${name}" has unknown type "${def.type}"`);
     if (typeof def.defaultEnabled !== "boolean") throw new Error(`Flag "${name}" needs a boolean defaultEnabled`);
+    if (def.type === "number" && typeof def.defaultValue !== "number") throw new Error(`Flag "${name}" is a number but defaultValue isn't`);
   }
   return schema;
 }

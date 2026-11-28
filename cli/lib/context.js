@@ -2,8 +2,9 @@
  * Resolves CLI settings from process.env and the repo-root .env written by
  * bootstrap, then returns an authenticated Management API client.
  *
- * Auth precedence: FLAGSMITH_API_KEY (organisation "Api-Key") >
- * FLAGSMITH_API_TOKEN (user token) > login with FLAGSMITH_ADMIN_EMAIL/PASSWORD.
+ * Auth precedence: ADMIN_API_TOKEN / FLAGSMITH_API_KEY (organisation
+ * master "Api-Key", written by bootstrap) > FLAGSMITH_API_TOKEN (user token)
+ * > login with FLAGSMITH_ADMIN_EMAIL/PASSWORD.
  */
 const path = require("node:path");
 const { readEnvFile } = require("./envFile");
@@ -16,7 +17,7 @@ function settings() {
   const get = (k, d) => process.env[k] || file[k] || d;
   return {
     hostUrl: get("FLAGSMITH_HOST_URL", "http://localhost:8000"),
-    apiKey: get("FLAGSMITH_API_KEY"),
+    apiKey: get("ADMIN_API_TOKEN") || get("FLAGSMITH_API_KEY"),
     token: get("FLAGSMITH_API_TOKEN"),
     email: get("FLAGSMITH_ADMIN_EMAIL"),
     password: get("FLAGSMITH_ADMIN_PASSWORD"),

@@ -154,6 +154,10 @@ class FlagsmithApi {
   }
 
   // ---- keys & webhooks ------------------------------------------------------
+  /** Organisation master API key (`Api-Key` auth). The key is only returned once. */
+  createMasterApiKey(organisationId, name) {
+    return this.request("POST", `/organisations/${organisationId}/master-api-keys/`, { name, is_admin: true });
+  }
   listServerKeys(environmentKey) {
     return this.list(`/environments/${environmentKey}/api-keys/`);
   }

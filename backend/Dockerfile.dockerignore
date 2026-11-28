@@ -1,9 +1,0 @@
-# Paths are relative to the build context (repo root).
-**/node_modules
-**/dist
-**/.env
-**/.env.*
-.git
-frontend
-cli
-bootstrap

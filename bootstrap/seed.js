@@ -5,12 +5,13 @@
  *
  *  1. wait for Flagsmith /health
  *  2. log in as the admin user (sign up on first run, password generated)
- *  3. ensure organisation "FlagKit" -> project "FlagKit MERN" -> environment "Development"
+ *  3. ensure organisation "FlagKit" -> project "FlagKit Starter" -> environment "Development"
+ *     then create an organisation master API key (ADMIN_API_TOKEN) and use it from here on
  *  4. create flags from shared/flags.schema.json (missing ones only)
- *  5. create demo segments + overrides (bootstrap/segments.js)
+ *  5. create the demo `pro_users` segment + override (bootstrap/segments.js)
  *  6. ensure a server-side environment key (ser.…) for local evaluation
- *  7. ensure the webhook -> backend /api/flagsmith/webhook (HMAC secret)
- *  8. write everything into the shared env file(s)
+ *  7. ensure the webhook -> backend.flagkit.local:4000 (any stack; HMAC secret)
+ *  8. write CLIENT / SERVER keys + ADMIN_API_TOKEN into the shared env file(s)
  */
 const crypto = require("node:crypto");
 const { FlagsmithApi, FlagsmithApiError, waitForFlagsmith } = require("../cli/lib/flagsmithApi");
@@ -32,7 +33,7 @@ const cfg = {
   envFile: ENV_FILE,
   configFile: process.env.FLAGKIT_CONFIG_FILE || null,
   organisation: env("FLAGKIT_ORGANISATION", "FlagKit"),
-  project: env("FLAGKIT_PROJECT", "FlagKit MERN"),
+  project: env("FLAGKIT_PROJECT", "FlagKit Starter"),
   environment: env("FLAGKIT_ENVIRONMENT", "Development"),
   serverKeyName: "flagkit-backend",
 };
@@ -121,6 +122,22 @@ async function ensureSegments(api, { projectId, environment, schema }) {
   }
 }
 
+/** Reuses ADMIN_API_TOKEN from .env if it still works, else creates a new master API key. */
+async function ensureAdminApiToken(userApi, organisationId, existingToken) {
+  if (existingToken) {
+    try {
+      await new FlagsmithApi(cfg.flagsmithUrl, { apiKey: existingToken }).listProjects(organisationId);
+      log("Admin API key exists (ADMIN_API_TOKEN)");
+      return existingToken;
+    } catch {
+      log("Stored ADMIN_API_TOKEN no longer valid; creating a new one");
+    }
+  }
+  const created = await userApi.createMasterApiKey(organisationId, "flagkit-admin");
+  log(`Admin API key created (${created.prefix}…)`);
+  return created.key;
+}
+
 async function ensureServerKey(api, environmentKey, existingKey) {
   const keys = await api.listServerKeys(environmentKey);
   const reusable = keys.find((k) => k.active && k.key === existingKey) ?? keys.find((k) => k.active && k.name === cfg.serverKeyName);
@@ -159,11 +176,16 @@ async function main() {
   // Persist credentials right away: if a later step fails, the retry must
   // still be able to log in with the password generated on this run.
   persist({ FLAGSMITH_ADMIN_EMAIL: admin.email, FLAGSMITH_ADMIN_PASSWORD: admin.password });
-  const api = new FlagsmithApi(cfg.flagsmithUrl, { token: admin.token });
+  const userApi = new FlagsmithApi(cfg.flagsmithUrl, { token: admin.token });
 
-  const org = await findOrCreate("Organisation", await api.listOrganisations(), (o) => o.name === cfg.organisation, () =>
-    api.createOrganisation(cfg.organisation),
+  const org = await findOrCreate("Organisation", await userApi.listOrganisations(), (o) => o.name === cfg.organisation, () =>
+    userApi.createOrganisation(cfg.organisation),
   );
+
+  // From here on, authenticate like the CLI does: `Api-Key <ADMIN_API_TOKEN>`.
+  const adminApiToken = await ensureAdminApiToken(userApi, org.id, existing.ADMIN_API_TOKEN);
+  persist({ ADMIN_API_TOKEN: adminApiToken });
+  const api = new FlagsmithApi(cfg.flagsmithUrl, { apiKey: adminApiToken });
   const project = await findOrCreate("Project", await api.listProjects(org.id), (p) => p.name === cfg.project, () =>
     api.createProject(cfg.project, org.id),
   );
@@ -190,7 +212,13 @@ async function main() {
     FLAGSMITH_PROJECT_ID: project.id,
     FLAGSMITH_ENVIRONMENT_ID: environment.id,
     FLAGSMITH_ENVIRONMENT_KEY: environment.api_key,
+    // Client-side key: public by design, used by the browser SDK.
+    FLAGSMITH_CLIENT_KEY: environment.api_key,
+    VITE_FLAGSMITH_CLIENT_KEY: environment.api_key,
+    // Server-side key: required for local evaluation in every backend.
     FLAGSMITH_SERVER_KEY: serverKey,
+    // Organisation master API key for the Management API (bootstrap + CLI).
+    ADMIN_API_TOKEN: adminApiToken,
     FLAGSMITH_WEBHOOK_SECRET: webhookSecret,
   };
 

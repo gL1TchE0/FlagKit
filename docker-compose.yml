@@ -43,10 +43,29 @@ x-flagsmith-env: &flagsmith-env
   # can register http://backend.flagkit.local:4000/api/flagsmith/webhook.
   SSRF_ALLOWED_HOSTS: backend.flagkit.local
 
+# Shared settings for every stack backend (MERN / Python / Rust): same port,
+# same config volume, and the backend.flagkit.local alias the webhook targets.
+x-flagkit-backend-env: &flagkit-backend-env
+  FLAGSMITH_API_URL: http://flagsmith:8000/api/v1/
+  FLAGKIT_ENV_FILE: /config/flagkit.env
+  CORS_ORIGIN: http://localhost:5173,http://127.0.0.1:5173
+
+x-flagkit-backend: &flagkit-backend
+  restart: unless-stopped
+  ports:
+    - 4000:4000
+  environment: *flagkit-backend-env
+  volumes:
+    - flagkit-config:/config:ro
+  networks:
+    default:
+      aliases:
+        - backend.flagkit.local
+
 volumes:
   pgdata:
   mongodata:
-  # Shared between bootstrap (writes the generated keys) and backend (reads them).
+  # Shared between bootstrap (writes the generated keys) and the stack containers (read them).
   flagkit-config:
 
 services:
@@ -105,10 +124,41 @@ services:
     command: run-task-processor
 
   # ---------------------------------------------------------------------------
-  # FlagKit MERN services
+  # FlagKit (always on): one-shot seeder shared by every stack.
+  # Waits for Flagsmith, creates admin/org/project/flags/segment/keys/webhook,
+  # then writes the keys to ./.env (host CLI + local dev) and to the
+  # flagkit-config volume (containers). Idempotent.
+  # ---------------------------------------------------------------------------
+  bootstrap:
+    build:
+      context: .
+      dockerfile: bootstrap/Dockerfile
+    restart: on-failure
+    environment:
+      FLAGSMITH_URL: http://flagsmith:8000
+      FLAGSMITH_HOST_URL: http://localhost:8000
+      # Every stack's backend gets the alias backend.flagkit.local, so one
+      # webhook works whichever stack you run. (Flagsmith rejects single-label
+      # hosts like http://mern-backend:4000, and SSRF_ALLOWED_HOSTS above
+      # exempts only this alias.)
+      FLAGSMITH_WEBHOOK_URL: http://backend.flagkit.local:4000/api/flagsmith/webhook
+      FLAGKIT_ENV_FILE: /repo/.env
+      FLAGKIT_CONFIG_FILE: /config/flagkit.env
+    volumes:
+      - .:/repo
+      - flagkit-config:/config
+    depends_on:
+      flagsmith:
+        condition: service_healthy
+
+  # ---------------------------------------------------------------------------
+  # Stacks: pick ONE with `./start.sh` (or `docker compose --profile <name> up`).
+  # Each builds from ./workspace/<stack>, which start.sh copies from templates/.
   # ---------------------------------------------------------------------------
 
+  # ---- MERN (profile: mern) --------------------------------------------------
   mongodb:
+    profiles: [mern]
     image: mongo:7
     restart: unless-stopped
     ports:
@@ -122,65 +172,57 @@ services:
       retries: 20
       start_period: 10s
 
-  # One-shot seeder: waits for Flagsmith, creates admin/org/project/flags/
-  # segments/server key/webhook, then writes the keys to ./.env (for the host
-  # CLI) and to the flagkit-config volume (for the backend). Idempotent.
-  bootstrap:
+  mern-backend:
+    profiles: [mern]
     build:
       context: .
-      dockerfile: bootstrap/Dockerfile
-    restart: on-failure
+      dockerfile: workspace/mern/backend/Dockerfile
+    <<: *flagkit-backend
     environment:
-      FLAGSMITH_URL: http://flagsmith:8000
-      FLAGSMITH_HOST_URL: http://localhost:8000
-      # Hostname needs a dotted name: Flagsmith validates webhook URLs.
-      FLAGSMITH_WEBHOOK_URL: http://backend.flagkit.local:4000/api/flagsmith/webhook
-      FLAGKIT_ENV_FILE: /repo/.env
-      FLAGKIT_CONFIG_FILE: /config/flagkit.env
-    volumes:
-      - .:/repo
-      - flagkit-config:/config
-    depends_on:
-      flagsmith:
-        condition: service_healthy
-
-  backend:
-    build:
-      context: .
-      dockerfile: backend/Dockerfile
-    restart: unless-stopped
-    ports:
-      - 4000:4000
-    environment:
+      <<: *flagkit-backend-env
       MONGO_URL: mongodb://mongodb:27017/flagkit
-      FLAGSMITH_API_URL: http://flagsmith:8000/api/v1/
-      FLAGKIT_ENV_FILE: /config/flagkit.env
-      CORS_ORIGIN: http://localhost:5173,http://127.0.0.1:5173
-    volumes:
-      - flagkit-config:/config:ro
-    networks:
-      default:
-        aliases:
-          - backend.flagkit.local
     depends_on:
       mongodb:
         condition: service_healthy
-      # Only "started": the backend serves schema defaults and picks up the
-      # server key as soon as bootstrap writes it, so it never blocks on it.
       bootstrap:
         condition: service_started
 
-  frontend:
+  mern-frontend:
+    profiles: [mern]
     build:
       context: .
-      dockerfile: frontend/Dockerfile
+      dockerfile: workspace/mern/frontend/Dockerfile
     restart: unless-stopped
     ports:
       - 5173:5173
     environment:
-      # Browser-side URLs (the React app runs in the user's browser).
+      # Browser-side URLs: the React app runs in your browser, not the container.
       VITE_API_URL: http://localhost:4000
-      VITE_FLAGSMITH_URL: http://localhost:8000
+      VITE_FLAGSMITH_API_URL: http://localhost:8000/api/v1/
+    volumes:
+      # The entrypoint reads the client-side key from here.
+      - flagkit-config:/config:ro
     depends_on:
-      - backend
+      - mern-backend
 
+  # ---- Python / FastAPI (profile: python) -------------------------------------
+  python-backend:
+    profiles: [python]
+    build:
+      context: .
+      dockerfile: workspace/python/Dockerfile
+    <<: *flagkit-backend
+    depends_on:
+      bootstrap:
+        condition: service_started
+
+  # ---- Rust / Axum (profile: rust) --------------------------------------------
+  rust-backend:
+    profiles: [rust]
+    build:
+      context: .
+      dockerfile: workspace/rust/Dockerfile
+    <<: *flagkit-backend
+    depends_on:
+      bootstrap:
+        condition: service_started

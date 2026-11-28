@@ -6,60 +6,43 @@
 
 /** Every flag known to the schema and/or Flagsmith. */
 export type FlagName =
-  | "vip_banner"
-  | "pro_analytics"
-  | "app_config"
-  | "maintenance_mode"
-  | "new_checkout_flow"
-  | "test"
-  | "test2"
-  | "test3";
+  | "demo_feature"
+  | "enable_notes_api"
+  | "welcome_banner"
+  | "max_note_length"
+  | "ui_theme_config";
 
 /** Remote-config value type of each flag (`null` for pure on/off flags). */
 export interface FlagValues {
   /**
-   * Controls top announcement banner text
+   * Minimal mode: proves the SDK + database connection
    * @origin schema + Flagsmith
    */
-  vip_banner: string;
+  demo_feature: null;
   /**
-   * Unlocks MongoDB analytics panel for Pro users or global toggle
+   * Backend kill-switch for POST /api/notes (server-side local evaluation)
    * @origin schema + Flagsmith
    */
-  pro_analytics: null;
+  enable_notes_api: null;
   /**
-   * Dynamic remote configuration JSON payload
+   * Top banner text, evaluated directly by the frontend client SDK
    * @origin schema + Flagsmith
    */
-  app_config: {
-    maxItems: number;
-    accentColor: string;
+  welcome_banner: string;
+  /**
+   * Max note length: live counter on the frontend + validation on the backend
+   * @origin schema + Flagsmith
+   */
+  max_note_length: number;
+  /**
+   * Remote UI config (title, accent, showTimestamps); Pro users get a segment override
+   * @origin schema + Flagsmith
+   */
+  ui_theme_config: {
+    title: string;
+    accent: string;
+    showTimestamps: boolean;
   };
-  /**
-   * Emergency global kill-switch locking the workspace
-   * @origin schema + Flagsmith
-   */
-  maintenance_mode: null;
-  /**
-   * Enables redesigned checkout funnel
-   * @origin schema + Flagsmith
-   */
-  new_checkout_flow: null;
-  /**
-   * Feature flag: test
-   * @origin schema + Flagsmith
-   */
-  test: string;
-  /**
-   * Feature flag: test2
-   * @origin schema + Flagsmith
-   */
-  test2: string;
-  /**
-   * Feature flag: test3
-   * @origin schema + Flagsmith
-   */
-  test3: string;
 }
 
 export interface FlagState<K extends FlagName = FlagName> {

@@ -1,29 +1,16 @@
 /**
- * Demo segments seeded by bootstrap. They match the MongoDB user traits
- * (AGENTS.md §3.2) so the DevTools user switcher shows real segmentation:
- *
- *   Alex (free)        -> schema defaults
- *   Maya (pro)         -> pro_analytics ON, green app_config with 10 items
- *   Sam  (pro + beta)  -> everything Maya gets + the VIP beta banner
- *
- * Evaluated in-process by the backend (local evaluation), no API calls.
+ * Demo segment seeded by bootstrap. The Full Showcase frontend has a
+ * [ Free User ] | [ Pro User ] switch that calls
+ * `flagsmith.identify(id, { plan })`; Pro users match this segment and get a
+ * different `ui_theme_config` (title + accent colour), live.
  */
 module.exports = [
   {
     name: "pro_users",
-    description: "FlagKit demo: MongoDB users on the Pro plan (trait plan = pro)",
+    description: "FlagKit demo: identities with trait plan = pro",
     conditions: [{ property: "plan", operator: "EQUAL", value: "pro" }],
     overrides: {
-      pro_analytics: { enabled: true },
-      app_config: { enabled: true, value: { maxItems: 10, accentColor: "#10b981" } },
-    },
-  },
-  {
-    name: "beta_testers",
-    description: "FlagKit demo: users opted into beta features (trait betaTester = true)",
-    conditions: [{ property: "betaTester", operator: "EQUAL", value: "true" }],
-    overrides: {
-      vip_banner: { enabled: true, value: "VIP Beta Live! You're seeing features before everyone else." },
+      ui_theme_config: { enabled: true, value: { title: "Pro Notes ✦", accent: "#7c3aed", showTimestamps: true } },
     },
   },
 ];

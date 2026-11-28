@@ -1,90 +1,131 @@
-# FlagKit MERN
+# FlagKit
 
-A zero-config **MERN starter platform around self-hosted [Flagsmith](https://flagsmith.com)**: one command boots Flagsmith, MongoDB, an Express API and a React app. Flipping a flag in the Flagsmith dashboard updates the UI in milliseconds, with no polling and no page refresh.
+A zero-config starter platform around **self-hosted [Flagsmith](https://flagsmith.com)**. Pick a stack (**MERN**, **Python/FastAPI** or **Rust/Axum**) and a template, run one command, and you get Flagsmith, a seeded project and a running app wired for live feature flags.
 
 ```
-Flagsmith (:8000) ──webhook──▶ Express (:4000) ──SSE──▶ React (:5173)
-      ▲                          │ flagsmith-nodejs, local evaluation (flags in RAM)
-      └──── environment doc ─────┘ MongoDB: users (traits) + tasks
+                 ┌──────────────── docker compose ────────────────┐
+  Browser        │  Flagsmith (:8000) ── webhook ──▶ Backend (:4000) │
+  React (:5173) ◀┼── SSE flag_update ───────────────  MERN | Python │
+     │           │                                    | Rust        │
+     └ flagsmith ┼─▶ client-side flags     server-side local eval ◀─┤
+       JS SDK    │                         (flags cached in RAM)    │
+                 │  bootstrap: admin, project, flags, keys, webhook │
+                 └─────────────────────────────────────────────────┘
 ```
 
-Flagsmith runs **unmodified** from its official Docker image. Everything talks to it through its REST Management API, webhooks and the `flagsmith-nodejs` SDK.
+Flagsmith runs **unmodified** from its official Docker image. Everything talks to it through its REST Management API, webhooks and official SDKs.
 
-> **Testing the whole stack?** Follow **[TESTING.md](TESTING.md)**, a step-by-step walkthrough from a fresh clone.
+## 60-second quickstart
 
-## Quickstart
+Needs **Docker** and **bash** (on Windows, Git Bash). No Node, Python or Rust on your machine.
 
 ```bash
-docker compose up --build
+git clone https://github.com/gL1TchE0/flagsmith-mern.git flagkit && cd flagkit
+./start.sh
 ```
 
-| URL | What |
+Choose a stack and a mode. The first run builds images (~4 minutes); after that it's seconds. When it finishes:
+
+| What | Where |
 | --- | --- |
-| http://localhost:5173 | Sandbox app + DevTools drawer |
-| http://localhost:8000 | Flagsmith dashboard. Login `admin@flagkit.dev`, password in `.env` (`FLAGSMITH_ADMIN_PASSWORD`) |
-| http://localhost:4000/api/health | Backend health |
+| App (MERN only) | http://localhost:5173 |
+| API (every stack) | http://localhost:4000/api/health · `/api/flags` |
+| Flagsmith dashboard | http://localhost:8000. Log in as `admin@flagkit.dev`; the password is printed by `start.sh` and saved in `.env` |
+| Your code | `./workspace/<stack>`, which is yours to edit |
 
-On first boot the **bootstrap** container (idempotent, safe on every `up`):
-1. waits for Flagsmith, then creates the admin account with a generated password
-2. creates organisation **FlagKit**, project **FlagKit MERN** and environment **Development**
-3. creates the flags in [`shared/flags.schema.json`](shared/flags.schema.json)
-4. creates demo segments: `pro_users` (`plan = pro`) and `beta_testers` (`betaTester = true`), with overrides
-5. creates a **server-side key** (`ser.…`) for local evaluation
-6. registers the webhook `http://backend.flagkit.local:4000/api/flagsmith/webhook`, HMAC-signed
-7. writes all keys to `./.env` (for the CLI) and a shared volume (for the backend)
+Open Flagsmith → **FlagKit Starter → Development**, toggle a flag, and watch the app update without a refresh (usually 1–2 seconds).
 
-The backend serves schema defaults until the key appears, then connects on its own. No restart is needed.
+Non-interactive: `./start.sh mern showcase`, `./start.sh python minimal`, `./start.sh rust showcase -y` (`-y` replaces an existing workspace without asking).
 
-### Try it
-Open the dashboard → FlagKit MERN → Development and toggle `vip_banner`, edit `app_config` (e.g. `{"maxItems": 2, "accentColor": "#ef4444"}`), or flip `maintenance_mode`. In the app's DevTools drawer, switch between **Alex (Free)**, **Maya (Pro)** and **Sam (Beta)** to see segment overrides.
+## Stacks and modes
+
+| | Minimal ("Blank Canvas") | Full Showcase *(default)* |
+| --- | --- | --- |
+| **MERN** | Card showing DB + Flagsmith status and live `demo_feature` | Notes app using all 4 flag types, Free/Pro segments, SSE hot reload |
+| **Python** (FastAPI) | `/api/health`, `/api/flags` (`demo_feature`) | Same API as MERN: notes, SSE stream, webhook (in-memory store) |
+| **Rust** (Axum) | `/api/health`, `/api/flags` (`demo_feature`) | Same API as MERN: notes, SSE stream, webhook (in-memory store) |
+
+`start.sh` copies `templates/<stack>` into `workspace/<stack>`, activates the chosen entry file (`server.js`, `App.jsx`, `main.py` or `src/main.rs`) and runs `docker compose --profile <stack> up -d --build`. Only one stack runs at a time, because they share port 4000.
+
+## The flags
+
+Defined once in [`shared/flags.schema.json`](shared/flags.schema.json). That file seeds Flagsmith and supplies the offline defaults in every stack.
+
+| Flag | Type | Evaluated by | Controls |
+| --- | --- | --- | --- |
+| `demo_feature` | Boolean | backend + frontend | Minimal mode's ON/OFF card |
+| `enable_notes_api` | Boolean | **backend** (local eval) | Kill switch for `POST /api/notes` (403 when off) |
+| `welcome_banner` | String | **frontend** (client SDK) | Top banner text |
+| `max_note_length` | Number | **backend** (local eval) | Live character counter + server validation (422) |
+| `ui_theme_config` | JSON | **frontend** (client SDK) | Card title, accent colour, timestamps. **Pro users** get an override via the `pro_users` segment |
+
+In the MERN showcase, the **Free User / Pro User** switch calls `flagsmith.identify(id, { plan })`. Pro users match the `pro_users` segment and get a different title and colour.
+
+## How the live updates work
+
+1. **Bootstrap** (runs on every `up`, idempotent) creates the admin, project, flags, `pro_users` segment, a **server-side key**, an **admin API key** and a webhook. It writes them to `./.env` and a shared Docker volume.
+2. Each **backend** evaluates flags **in-process** (local evaluation with the `ser.…` key), so no network call is made per request, and flags keep working from RAM if Flagsmith goes down.
+3. When a flag changes, Flagsmith's **webhook** hits `POST /api/flagsmith/webhook`. The backend verifies the HMAC signature, refreshes its cache and pushes `flag_update` over **SSE** (`GET /api/flags/stream`).
+4. The **React** app re-fetches its client-side flags on each event and re-renders. The footer shows the webhook → UI latency.
+
+### API (Full Showcase, all three stacks)
+
+| Endpoint | |
+| --- | --- |
+| `GET /api/health` | `{ status, flagsmithConnected, cacheLoadedAt, … }` |
+| `GET /api/flags` | `{ source: "local_cache" \| "offline_fallback", flags: { name: { enabled, value } } }` |
+| `GET /api/flags/stream` | SSE `flag_update` events |
+| `POST /api/flagsmith/webhook` | Flagsmith webhook receiver |
+| `GET /api/notes` · `POST /api/notes {text}` | Notes (MongoDB for MERN, in-memory for Python/Rust) |
 
 ## Flag sync CLI
 
-```bash
-npm run flags:sync              # push shared/flags.schema.json -> Flagsmith (creates missing flags)
-npm run flags:sync -- --dry-run # preview
-npm run flags:sync -- --reset   # also reset environment values to schema defaults
-npm run flags:pull              # Flagsmith -> shared/flags.types.d.ts (typed FlagName / FlagValues)
-npm run flags:pull -- --check   # exit 1 if the types are stale (CI)
-```
+Run from the repo root (Node 20+, no install). It authenticates with `ADMIN_API_TOKEN` from `.env`.
 
-The CLI reads `.env` (written by bootstrap). No `npm install` is needed: it uses only Node 20 built-ins.
+```bash
+npm run flags:sync               # push shared/flags.schema.json -> Flagsmith (creates missing flags)
+npm run flags:sync -- --dry-run  # preview
+npm run flags:sync -- --reset    # also reset values to schema defaults
+npm run flags:pull               # Flagsmith -> shared/flags.types.d.ts (+ adds new remote flags to the schema)
+```
 
 ## Repository
 
-| Path | Owner | What |
-| --- | --- | --- |
-| `docker-compose.yml` | A | Flagsmith + Postgres + MongoDB + bootstrap + backend + frontend |
-| `bootstrap/` | A | Zero-click seeder (`seed.js`, demo `segments.js`) |
-| `cli/` | A | `sync-flags.js`, `pull-flags.js`, shared Management API client in `cli/lib/` |
-| `backend/` | A | Express API: local evaluation, webhook → SSE hub, `requireFlag()` middleware |
-| `frontend/` | B | Vite + React: `<FlagsmithHotProvider>`, `useFeature()`, DevTools drawer |
-| `shared/` | both | `flags.schema.json` (contract), `flags.types.d.ts` (generated) |
-
-API contract: see [AGENTS.md §3.2](AGENTS.md).
-
-## Running pieces outside Docker
-
-```bash
-docker compose up -d postgres migrate-db flagsmith flagsmith-task-processor mongodb bootstrap
-npm --prefix backend install && npm run dev:backend      # reads FLAGSMITH_SERVER_KEY from ./.env
-npm --prefix frontend install && npm run dev:frontend
+```
+start.sh               stack + mode launcher
+docker-compose.yml     Flagsmith + Postgres + bootstrap, plus profiles: mern | python | rust
+shared/                flags.schema.json (single source of truth), flags.types.d.ts (generated)
+bootstrap/             zero-click seeder (seed.js, segments.js)
+cli/                   flags:sync / flags:pull and the shared Management API client
+templates/mern/        backend (Express + MongoDB) and frontend (Vite + React + flagsmith SDK)
+templates/python-fastapi/
+templates/rust-axum/
+workspace/             your working copy (generated by start.sh, git-ignored)
 ```
 
-When the backend runs on the host, Flagsmith (in Docker) must reach it at `http://host.docker.internal:4000/...`. Set `FLAGSMITH_WEBHOOK_URL` and add that host to `SSRF_ALLOWED_HOSTS` in `docker-compose.yml`.
-
-## Gotchas we hit (so you don't)
+## Gotchas we solved (so you don't hit them)
 
 - **Flagsmith blocks webhooks to private IPs** (SSRF protection). Compose sets `SSRF_ALLOWED_HOSTS=backend.flagkit.local` to exempt only our backend.
-- **Webhook hosts need a dotted name.** `http://backend:4000` is rejected as an invalid URL, so the backend gets the network alias `backend.flagkit.local`.
-- **Local evaluation needs a server-side key** (`ser.…`), not the client environment key.
-- **Flagsmith stores JSON values as strings.** The backend `JSON.parse`s `json` flags and falls back to the schema default on bad JSON.
-- **Webhooks are queued** by `flagsmith-task-processor`, which adds ~0.1–2.5s before delivery. After that, webhook → UI is typically <150ms.
-- If Flagsmith goes down, flags **keep evaluating from RAM** (`source: local_cache`). Schema defaults (`offline_fallback`) are used only if Flagsmith was never reachable.
-- Docker build contexts are the **repo root** (the images need `shared/`). Each image has its own `Dockerfile.dockerignore`.
+- **Webhook hosts need a dotted name.** `http://mern-backend:4000` is rejected, so every stack's backend gets the alias `backend.flagkit.local`, and one webhook works for all three.
+- **Local evaluation needs the server-side key** (`ser.…`); the browser uses the client-side key.
+- **Flagsmith stores JSON as strings.** Every stack parses `json` flags and falls back to the schema default on bad JSON.
+- **The Rust SDK is blocking.** The template keeps it on its own thread and uses `spawn_blocking`.
+- **Webhooks are queued** by `flagsmith-task-processor` (~1–2s). After that, webhook → UI is ~30–100ms.
 
-## Reset everything
+## Running outside Docker
 
 ```bash
-docker compose down -v && rm .env
+./start.sh mern showcase                                       # once: boots Flagsmith + bootstrap, writes .env
+docker compose --profile mern stop mern-backend mern-frontend  # free ports 4000 / 5173
+npm --prefix workspace/mern/backend install && npm run dev:backend
+npm --prefix workspace/mern/frontend install && npm run dev:frontend
+```
+
+Both read their keys from `./.env`. For webhooks to reach a host process, register `http://host.docker.internal:4000/...` and add that host to `SSRF_ALLOWED_HOSTS`.
+
+## Stop / reset
+
+```bash
+npm run down                       # stop everything (data kept)
+docker compose --profile mern --profile python --profile rust down -v && rm -f .env && rm -rf workspace   # full reset
 ```

@@ -1,53 +1,36 @@
 {
-  "vip_banner": {
-    "type": "string",
-    "defaultEnabled": false,
-    "defaultValue": "Welcome to the Standard Tier",
-    "description": "Controls top announcement banner text"
-  },
-  "pro_analytics": {
+  "demo_feature": {
     "type": "boolean",
-    "defaultEnabled": false,
+    "defaultEnabled": true,
     "defaultValue": null,
-    "description": "Unlocks MongoDB analytics panel for Pro users or global toggle"
+    "description": "Minimal mode: proves the SDK + database connection"
   },
-  "app_config": {
+  "enable_notes_api": {
+    "type": "boolean",
+    "defaultEnabled": true,
+    "defaultValue": null,
+    "description": "Backend kill-switch for POST /api/notes (server-side local evaluation)"
+  },
+  "welcome_banner": {
+    "type": "string",
+    "defaultEnabled": true,
+    "defaultValue": "Welcome to FlagKit Starter!",
+    "description": "Top banner text, evaluated directly by the frontend client SDK"
+  },
+  "max_note_length": {
+    "type": "number",
+    "defaultEnabled": true,
+    "defaultValue": 100,
+    "description": "Max note length: live counter on the frontend + validation on the backend"
+  },
+  "ui_theme_config": {
     "type": "json",
     "defaultEnabled": true,
     "defaultValue": {
-      "maxItems": 5,
-      "accentColor": "#6366f1"
+      "title": "Starter Notes",
+      "accent": "#2563eb",
+      "showTimestamps": true
     },
-    "description": "Dynamic remote configuration JSON payload"
-  },
-  "maintenance_mode": {
-    "type": "boolean",
-    "defaultEnabled": false,
-    "defaultValue": null,
-    "description": "Emergency global kill-switch locking the workspace"
-  },
-  "new_checkout_flow": {
-    "type": "boolean",
-    "defaultEnabled": false,
-    "defaultValue": null,
-    "description": "Enables redesigned checkout funnel"
-  },
-  "test": {
-    "type": "string",
-    "defaultEnabled": false,
-    "defaultValue": "0",
-    "description": "Feature flag: test"
-  },
-  "test2": {
-    "type": "string",
-    "defaultEnabled": false,
-    "defaultValue": "1",
-    "description": "Feature flag: test2"
-  },
-  "test3": {
-    "type": "string",
-    "defaultEnabled": false,
-    "defaultValue": "2",
-    "description": "Feature flag: test3"
+    "description": "Remote UI config (title, accent, showTimestamps); Pro users get a segment override"
   }
 }
