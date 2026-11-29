@@ -69,34 +69,13 @@ Instead of being locked to a single framework or a bare-bones light bulb, FlagKi
 
 ## 3. Architecture & Data Flow
 
-```text
- ┌─────────────────────────────────────────────────────────────────────────────────────────────┐
- │                                       DOCKER COMPOSE                                        │
- │                                                                                             │
- │   ┌───────────────────────┐                    ┌────────────────────────────────────────┐   │
- │   │  Flagsmith Engine     │ ─── Webhook Hit ──▶│  Any of 9 Backends (:4000)             │   │
- │   │  - REST API (:8000)   │   (HMAC Signed)    │  - Local In-Memory Evaluation (RAM)    │   │
- │   │  - Task Processor     │                    │  - In-Process Cache Invalidation       │   │
- │   │  - PostgreSQL DB      │                    │  - SSE Broadcasting Hub                │   │
- │   └───────────────────────┘                    └──────────────────┬─────────────────────┘   │
- │               ▲                                                   │                         │
- │               │                                                   │ SSE (flag_update)       │
- │       Auto-Bootstrap                                              │                         │
- │     (Keys, Flags, Segments)                                       ▼                         │
- │               │                                ┌────────────────────────────────────────┐   │
- │   ┌───────────┴───────────┐                    │  Frontend (:5173 / :3000)              │   │
- │   │  Bootstrap Seeder     │                    │  - React / Next.js / Vanilla JS        │   │
- │   │  (Idempotent Seed)    │                    │  - Flagsmith Browser SDK (Client Key)  │   │
- │   └───────────────────────┘                    │  - Real-Time Live UI (No Refresh)      │   │
- │                                                └────────────────────────────────────────┘   │
- └─────────────────────────────────────────────────────────────────────────────────────────────┘
-```
+![FlagKit architecture: browser, Flagsmith, backend, bootstrap seeder and the live update path](docs/architecture.png)
 
-1. **Bootstrap**: Provisions admin user, organisation, project, environments (Development & Production), Server API key (`ser.`), Client API key, feature flags, user segment (`crew_members`), and webhook.
+1. **Bootstrap**: Provisions admin user, organisation, project, the Development environment, Server API key (`ser.`), Client API key, feature flags, user segment (`crew_members`), and webhook.
 2. **Backend**: Fetches flag document on boot with `FLAGSMITH_SERVER_KEY` and caches it in memory. All flag evaluations happen in-process without network overhead.
 3. **Webhook**: When any flag or segment is updated in Flagsmith (`http://localhost:8000`), the task processor sends an HMAC-signed POST request to `backend.flagkit.local:4000/api/flagsmith/webhook`.
 4. **SSE Hot-Reload**: The backend verifies the HMAC signature, invalidates its local memory cache, and broadcasts a `flag_update` event to all open frontend connections via Server-Sent Events (SSE).
-5. **Frontend**: The browser SDK re-evaluates flags, and the UI re-renders instantly (typical latency: 30–80ms).
+5. **Frontend**: The browser SDK re-evaluates flags, and the UI re-renders instantly (typically 30–120 ms).
 
 ---
 
@@ -190,8 +169,8 @@ The **Full Showcase (Mission Control)** template demonstrates how each Flagsmith
 
 ### Identities & Segments
 FlagKit demonstrates Flagsmith's **Identity & Segments** engine:
-* The Mission Control UI provides a **Visitor / Crew Member** role switcher.
-* Selecting **Crew Member** invokes:
+* The Mission Control UI provides a **Visitor / Crew** role switcher.
+* Selecting **Crew** invokes:
   ```javascript
   flagsmith.identify(userId, { role: "crew" });
   ```
@@ -206,7 +185,7 @@ Every backend evaluates flags locally in memory:
 3. The in-memory environment cache is refreshed.
 4. The backend broadcasts a `flag_update` event via **Server-Sent Events (SSE)** at `/api/flags/stream`.
 5. Connected browser clients receive the event and refresh their flags.
-6. The frontend displays the round-trip latency metric (typically **30ms–100ms**).
+6. The frontend displays the round-trip latency metric (typically **30–120 ms**).
 
 ---
 
@@ -233,19 +212,19 @@ Because all backends share this contract, **any frontend works with any backend*
 | Language | Framework | Flagsmith SDK | Local Evaluation Implementation |
 | --- | --- | --- | --- |
 | **Node.js** | Express + MongoDB | `flagsmith-nodejs` | In-process cache with on-demand refresh |
-| **Python** | FastAPI | `flagsmith-python` | `Flagsmith(enable_local_evaluation=True)` in-process |
-| **Rust** | Axum | `flagsmith` (Cargo) | Non-blocking evaluation wrapped in `tokio::task::spawn_blocking` |
-| **Go** | `net/http` | `flagsmith-go-sdk` | Dynamic route activation based on schema flags |
-| **Java** | Javalin (Virtual Threads) | `flagsmith-java-sdk` | Thread-safe in-memory cache |
-| **.NET** | ASP.NET Core Minimal API | `flagsmith-dotnet-sdk` | Document evaluation via offline handler |
-| **Ruby** | Sinatra + Puma | `flagsmith-ruby-sdk` | Multi-threaded Puma workers supporting persistent SSE connections |
-| **PHP** | Built-in CLI Server | `flagsmith-php-sdk` | Multi-worker process model with file-cached environment doc & SSE polling |
-| **Elixir** | Plug + Bandit | `flagsmith-elixir` | Environment document stored in GenServer state |
+| **Python** | FastAPI | `flagsmith` (PyPI) | `Flagsmith(enable_local_evaluation=True)` in-process |
+| **Rust** | Axum | `flagsmith` (crates.io) | Non-blocking evaluation wrapped in `tokio::task::spawn_blocking` |
+| **Go** | `net/http` | `flagsmith-go-client` | Dynamic route activation based on schema flags |
+| **Java** | Javalin (Virtual Threads) | `flagsmith-java-client` (Maven) | Thread-safe in-memory cache |
+| **.NET** | ASP.NET Core Minimal API | `Flagsmith` (NuGet) | Document evaluation via offline handler |
+| **Ruby** | Sinatra + Puma | `flagsmith` (RubyGems) | Multi-threaded Puma workers supporting persistent SSE connections |
+| **PHP** | Built-in CLI Server | `flagsmith/flagsmith-php-client` (Composer) | Multi-worker process model with file-cached environment doc & SSE polling |
+| **Elixir** | Plug + Bandit | `flagsmith_engine` (Hex) | Environment document stored in GenServer state |
 
 ---
 
 ### Frontend Implementations
-1. **React**: Vite + React 18, `@flagsmith/react` and `flagsmith` SDK.
+1. **React**: Vite + React 19 with the official `flagsmith` browser SDK.
 2. **Next.js**: Next.js App Router with client components (`"use client"`) and server-component fallback defaults.
 3. **JavaScript (Vanilla)**: Standard HTML/CSS and vanilla JavaScript with zero framework dependencies (uses official browser SDK).
 4. **None**: API-only mode for microservices, mobile, or CLI use cases.
@@ -270,10 +249,9 @@ npm run flags:sync -- --reset
 npm run flags:pull
 ```
 
-`npm run flags:pull` inspects the active Flagsmith environment and generates typed definitions:
-* **TypeScript**: `shared/flags.types.d.ts`
-* **Python**: Dataclasses
-* **Rust**: Strongly typed structs
+`npm run flags:pull` inspects the active Flagsmith environment and:
+* generates TypeScript types in `flags.types.d.ts` (`--check` exits 1 when the file is out of date, for CI);
+* adds flags that exist only in Flagsmith to `flags.schema.json`, which every backend (including Python and Rust) reads for its offline defaults.
 
 ---
 
@@ -354,7 +332,7 @@ curl -s http://localhost:4000/api/flags | jq .
 3. Toggle `launch_enabled` to **OFF**.
 4. Test the launch endpoint:
    ```bash
-   curl -i -X POST http://localhost:4000/api/launch
+   curl -i -X POST http://localhost:4000/api/launch -H 'Content-Type: application/json' -d '{}'
    ```
 **Expected Output**: `HTTP/1.1 403 Forbidden` with:
 ```json
@@ -367,7 +345,7 @@ curl -s http://localhost:4000/api/flags | jq .
 3. The frontend updates immediately without a page refresh, displaying the webhook-to-client round-trip latency.
 
 ### 5. Identity & Segment Override
-1. In the UI, click the **Crew Member** role toggle.
+1. In the UI, click the **Crew** role toggle.
 2. The rocket color updates to **Gold** immediately via the `crew_members` segment override.
 
 ---

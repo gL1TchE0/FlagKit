@@ -33,7 +33,7 @@ flagsmith-mern/
 │   ├── flags.schema.json       # Union schema & fallback offline defaults
 │   └── flags.types.d.ts        # Generated TypeScript definitions
 ├── bootstrap/                  # Auto-seeder container (seed.js, segments.js, Dockerfile)
-├── cli/                        # Bidirectional sync CLI (`flags:sync` & `flags:pull` for TS, Python, Rust)
+├── cli/                        # Bidirectional sync CLI (`flags:sync` pushes the schema; `flags:pull` generates TypeScript types)
 ├── templates/                  # Source templates copied into workspace/<project>/ by start.sh
 │   ├── backends/
 │   │   ├── express/            # Express + MongoDB (server.minimal.js & server.showcase.js)
@@ -130,7 +130,7 @@ Every backend (all 9 languages) implements this identical contract on port `4000
 ### Bidirectional CLI (`cli/`)
 * `npm run flags:sync`: Pushes flag definitions and default values from `flags.schema.json` into Flagsmith via REST API.
 * `npm run flags:sync -- --dry-run`: Previews changes before writing.
-* `npm run flags:pull`: Pulls remote flags from Flagsmith and generates type definitions (`flags.types.d.ts` for TypeScript, Python dataclasses, and Rust structs).
+* `npm run flags:pull`: Pulls remote flags from Flagsmith and generates TypeScript type definitions (`flags.types.d.ts`), and adds Flagsmith-only flags to `flags.schema.json`.
 
 ---
 
