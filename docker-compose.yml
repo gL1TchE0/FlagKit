@@ -185,7 +185,7 @@ services:
     <<: *flagkit-backend
     environment:
       <<: *flagkit-backend-env
-      MONGO_URL: mongodb://mongodb:27017/flagkit
+      MONGO_URL: mongodb://mongodb:27017/${PROJECT_NAME:-flagkit}  # one database per project
     depends_on:
       mongodb:
         condition: service_healthy

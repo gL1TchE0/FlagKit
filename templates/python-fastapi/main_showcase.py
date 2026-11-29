@@ -5,8 +5,8 @@ FlagKit Python (FastAPI): FULL SHOWCASE mode.
   GET  /api/flags               server-side local evaluation snapshot
   GET  /api/flags/stream        SSE: pushes `flag_update` on every change
   POST /api/flagsmith/webhook   Flagsmith webhook -> refresh cache -> SSE
-  GET  /api/notes               list notes (in-memory store)
-  POST /api/notes               guarded by `enable_notes_api`, validated by `max_note_length`
+  POST /api/launch              ignition: guarded by `launch_enabled` (Mission Control)
+  GET  /api/launches            mission log (in-memory store)
 
 start.sh copies this file to main.py when you pick "Full Showcase".
 """
@@ -37,7 +37,7 @@ async def lifespan(app):
     yield
 
 
-app = FastAPI(title="FlagKit Python showcase", lifespan=lifespan)
+app = FastAPI(title="FlagKit Python Mission Control", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=config("CORS_ORIGIN", "http://localhost:5173").split(","), allow_methods=["*"], allow_headers=["*"])
 
 
@@ -47,8 +47,8 @@ async def http_error(request: Request, exc: HTTPException):
     return JSONResponse(exc.detail if isinstance(exc.detail, dict) else {"error": exc.detail}, status_code=exc.status_code)
 
 
-notes: list[dict] = []
-note_ids = count(1)
+launches: list[dict] = []
+launch_ids = count(1)
 
 
 def require_flag(name: str):
@@ -91,23 +91,26 @@ async def webhook(request: Request):
     return {"ok": True, "refreshed": refreshed, "changedFlag": changed, "clients": clients}
 
 
-class NoteIn(BaseModel):
-    text: str
+class LaunchIn(BaseModel):
+    mission: str = ""
+    role: str = "visitor"
 
 
-@app.get("/api/notes")
-def list_notes():
-    return list(reversed(notes))
+@app.get("/api/launches")
+def list_launches():
+    return list(reversed(launches))[:10]
 
 
-@app.post("/api/notes", status_code=201)
-def create_note(note: NoteIn, evaluated: dict = Depends(require_flag("enable_notes_api"))):
-    text = note.text.strip()
-    if not text:
-        raise HTTPException(400, {"error": "text is required"})
-    max_length = evaluated["max_note_length"]["value"] or SCHEMA["max_note_length"]["defaultValue"]
-    if len(text) > max_length:
-        raise HTTPException(422, {"error": f"Note is too long ({len(text)}/{max_length})", "flag": "max_note_length"})
-    created = {"id": next(note_ids), "text": text, "createdAt": int(time.time() * 1000)}
-    notes.append(created)
-    return created
+@app.post("/api/launch", status_code=201)
+def launch(body: LaunchIn, evaluated: dict = Depends(require_flag("launch_enabled"))):
+    """Ignition at T-0: the go/no-go is re-checked here by server-side local evaluation."""
+    countdown = evaluated["countdown_seconds"]["value"] or SCHEMA["countdown_seconds"]["defaultValue"]
+    record = {
+        "id": next(launch_ids),
+        "mission": body.mission.strip()[:60] or SCHEMA["mission_name"]["defaultValue"],
+        "countdownSeconds": countdown,
+        "role": "crew" if body.role == "crew" else "visitor",
+        "createdAt": int(time.time() * 1000),
+    }
+    launches.append(record)
+    return record

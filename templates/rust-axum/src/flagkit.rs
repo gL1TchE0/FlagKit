@@ -112,30 +112,40 @@ impl FlagService {
         let svc = Arc::clone(self);
         thread::spawn(move || {
             let mut tick = 0u64;
+            let mut current_key = String::new();
             loop {
-                let has_client = svc.client.lock().unwrap().is_some();
-                if !has_client {
-                    let key = config("FLAGSMITH_SERVER_KEY", "");
-                    if !key.is_empty() {
-                        let api_url = config("FLAGSMITH_API_URL", "http://localhost:8000/api/v1/");
-                        println!("[flagkit] Local evaluation client -> {api_url}");
-                        let options = FlagsmithOptions {
-                            api_url,
-                            enable_local_evaluation: true,
-                            environment_refresh_interval_mills: 30_000,
-                            request_timeout_seconds: 5,
-                            ..Default::default()
-                        };
-                        *svc.client.lock().unwrap() = Some(Flagsmith::new(key, options));
-                        svc.refresh();
-                    }
-                } else if !svc.connected.load(Ordering::Relaxed) || tick % 10 == 0 {
+                // (Re)create the client whenever bootstrap writes a different key,
+                // e.g. after switching to another FlagKit project. Safe to drop the
+                // old blocking client here: this is a plain thread, not the async runtime.
+                let key = config("FLAGSMITH_SERVER_KEY", "");
+                if !key.is_empty() && key != current_key {
+                    let api_url = config("FLAGSMITH_API_URL", "http://localhost:8000/api/v1/");
+                    println!("[flagkit] Local evaluation client -> {api_url}");
+                    let options = FlagsmithOptions {
+                        api_url,
+                        enable_local_evaluation: true,
+                        environment_refresh_interval_mills: 30_000,
+                        request_timeout_seconds: 5,
+                        ..Default::default()
+                    };
+                    let client = Flagsmith::new(key.clone(), options);
+                    svc.reset();
+                    *svc.client.lock().unwrap() = Some(client);
+                    current_key = key;
+                    svc.refresh();
+                } else if !current_key.is_empty() && (!svc.connected.load(Ordering::Relaxed) || tick % 10 == 0) {
                     svc.refresh();
                 }
                 tick += 1;
                 thread::sleep(Duration::from_secs(3));
             }
         });
+    }
+
+    /// Forget the previous project's cache before switching clients.
+    fn reset(&self) {
+        self.connected.store(false, Ordering::Relaxed);
+        self.loaded_at.store(0, Ordering::Relaxed);
     }
 
     pub fn is_connected(&self) -> bool {

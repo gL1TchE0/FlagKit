@@ -1,16 +1,18 @@
 /**
- * Demo segment seeded by bootstrap. The Full Showcase frontend has a
- * [ Free User ] | [ Pro User ] switch that calls
- * `flagsmith.identify(id, { plan })`; Pro users match this segment and get a
- * different `ui_theme_config` (title + accent colour), live.
+ * Demo segment seeded by bootstrap (overrides only apply to flags the
+ * project's schema contains, so Minimal projects simply skip it).
+ *
+ * The Mission Control showcase has a [ Visitor ] | [ Crew ] switch that calls
+ * `flagsmith.identify(id, { role })`; crew members match this segment and
+ * their rocket turns gold, live.
  */
 module.exports = [
   {
-    name: "pro_users",
-    description: "FlagKit demo: identities with trait plan = pro",
-    conditions: [{ property: "plan", operator: "EQUAL", value: "pro" }],
+    name: "crew_members",
+    description: "FlagKit demo: identities with trait role = crew",
+    conditions: [{ property: "role", operator: "EQUAL", value: "crew" }],
     overrides: {
-      ui_theme_config: { enabled: true, value: { title: "Pro Notes ✦", accent: "#7c3aed", showTimestamps: true } },
+      rocket_livery: { enabled: true, value: { body: "#fcd34d", stripe: "#d97706", flame: "#38bdf8" } },
     },
   },
 ];

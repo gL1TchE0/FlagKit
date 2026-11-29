@@ -5,32 +5,32 @@
     "defaultValue": null,
     "description": "Minimal mode: proves the SDK + database connection"
   },
-  "enable_notes_api": {
+  "launch_enabled": {
     "type": "boolean",
     "defaultEnabled": true,
     "defaultValue": null,
-    "description": "Backend kill-switch for POST /api/notes (server-side local evaluation)"
+    "description": "Go/no-go: backend kill-switch checked at ignition (POST /api/launch, server-side local evaluation)"
   },
-  "welcome_banner": {
+  "mission_name": {
     "type": "string",
     "defaultEnabled": true,
-    "defaultValue": "Welcome to FlagKit Starter!",
-    "description": "Top banner text, evaluated directly by the frontend client SDK"
+    "defaultValue": "Hello Flagsmith",
+    "description": "Name painted on the rocket, evaluated directly by the frontend client SDK"
   },
-  "max_note_length": {
+  "countdown_seconds": {
     "type": "number",
     "defaultEnabled": true,
-    "defaultValue": 100,
-    "description": "Max note length: live counter on the frontend + validation on the backend"
+    "defaultValue": 5,
+    "description": "Countdown length before ignition (backend local evaluation, pushed to the browser over SSE)"
   },
-  "ui_theme_config": {
+  "rocket_livery": {
     "type": "json",
     "defaultEnabled": true,
     "defaultValue": {
-      "title": "Starter Notes",
-      "accent": "#2563eb",
-      "showTimestamps": true
+      "body": "#e2e8f0",
+      "stripe": "#2563eb",
+      "flame": "#f97316"
     },
-    "description": "Remote UI config (title, accent, showTimestamps); Pro users get a segment override"
+    "description": "Rocket colours (frontend client SDK); crew members get a gold override via the crew_members segment"
   }
 }

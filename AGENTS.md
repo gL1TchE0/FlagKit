@@ -11,8 +11,8 @@ When a developer runs `./start.sh`, they choose:
    - `2) Python` (FastAPI)
    - `3) Rust` (Axum)
 2. **Template Complexity:**
-   - `1) Minimal ("Blank Canvas")`: Database/SDK connection + safe offline defaults + **1 Boolean flag (`demo_feature`)**—ultra-clean boilerplate ready to build a real app on immediately.
-   - `2) Full Showcase` *(Default)*: Demonstrates **all 4 Flagsmith data types** (`Boolean`, `String`, `Number`, `JSON`) + **User Identity & Segments** + **Server Local Evaluation** + **Webhook → SSE Hot-Reload**, kept in a **minimalist, clean single-page UI** (no bloated dashboards or heavy CSS).
+   - `1) Minimal ("Blank Canvas")`: Database/SDK connection + safe offline defaults + **1 Boolean flag (`demo_feature`)** lighting a "Hello, Flagsmith" bulb, an ultra-clean boilerplate ready to build a real app on immediately.
+   - `2) Full Showcase` *(Default)*: Mission Control: demonstrates **all 4 Flagsmith data types** (`Boolean`, `String`, `Number`, `JSON`) + **User Identity & Segments** + **Server Local Evaluation** + **Webhook → SSE Hot-Reload**, kept in a **minimalist, clean single-page UI** (no bloated dashboards or heavy CSS).
 
 ---
 
@@ -39,25 +39,26 @@ flagsmith-mern/
 
 ---
 
-## 3. Shared Flag Schema (`shared/flags.schema.json`)
-Both modes use these exact flag keys and offline fallback defaults:
+## 3. Flag Schemas (`templates/schemas/flags.<mode>.json`)
+`start.sh` copies the mode's schema into each project as `flags.schema.json` (seeded into that project's own Flagsmith project and used for offline defaults). `shared/flags.schema.json` is the union of both, used as a fallback.
 
-1. **`demo_feature` (Boolean — Used in `Minimal` Mode):**
-   - `defaultEnabled`: `true`, `defaultValue`: `null`
-   - Proves SDK + DB connection in `Minimal` mode.
-2. **`enable_notes_api` (Boolean — `Full Showcase` Backend Guard):**
-   - `defaultEnabled`: `true`, `defaultValue`: `null`
-   - Evaluated **on the backend** via Server-Side Local Evaluation (`requireFlag("enable_notes_api")`). Enables/disables `POST /api/notes` (kill-switch).
-3. **`welcome_banner` (String — `Full Showcase` Direct Frontend SDK):**
-   - `defaultEnabled`: `true`, `defaultValue`: `"Welcome to FlagKit Starter!"`
-   - Evaluated **directly on the frontend** via the official `flagsmith` JS Client SDK (`VITE_FLAGSMITH_CLIENT_KEY`), refreshed live on SSE webhook events.
-4. **`max_note_length` (Number — `Full Showcase` Frontend + Backend Validation):**
-   - `defaultEnabled`: `true`, `defaultValue`: `100`
-   - Enforces live character limit on both the frontend input counter and backend `POST /api/notes` validation.
-5. **`ui_theme_config` (JSON — `Full Showcase` Remote Config + User Segment):**
-   - `defaultEnabled`: `true`
-   - `defaultValue`: `{"title": "Starter Notes", "accent": "#2563eb", "showTimestamps": true}`
-   - Parsed as JSON on the frontend; supports user identity traits (`plan: "free" | "pro"`) for Flagsmith Segment overrides.
+### Minimal: "Hello, Flagsmith" light bulb
+1. **`demo_feature` (Boolean):** `defaultEnabled: true`, `defaultValue: null`. Switches the light bulb on/off live (frontend SDK); proves the SDK + DB wiring.
+
+### Full Showcase: Mission Control
+1. **`launch_enabled` (Boolean: Backend Guard):** `defaultEnabled: true`, `defaultValue: null`
+   - Evaluated **on the backend** via Server-Side Local Evaluation (`requireFlag("launch_enabled")`) at ignition: `POST /api/launch` returns `403 { error: "Feature disabled", flag }` when OFF. Turning it OFF mid-countdown aborts the launch live.
+2. **`mission_name` (String: Direct Frontend SDK):** `defaultEnabled: true`, `defaultValue: "Hello Flagsmith"`
+   - Painted on the rocket; evaluated **directly on the frontend** via the `flagsmith` JS Client SDK (`VITE_FLAGSMITH_CLIENT_KEY`), refreshed live on SSE webhook events.
+3. **`countdown_seconds` (Number: Backend Local Evaluation):** `defaultEnabled: true`, `defaultValue: 5`
+   - Countdown length before ignition, evaluated by the backend and pushed to the browser over SSE; recorded with each launch.
+4. **`rocket_livery` (JSON: Remote Config + User Segment):** `defaultEnabled: true`
+   - `defaultValue`: `{"body": "#e2e8f0", "stripe": "#2563eb", "flame": "#f97316"}`
+   - Parsed as JSON on the frontend. The Visitor/Crew switch calls `flagsmith.identify(id, { role })`; the `crew_members` segment (`role = crew`) overrides it with a gold livery.
+
+Showcase API (identical in MERN, Python, Rust): `GET /api/health`, `GET /api/flags`, `GET /api/flags/stream` (SSE), `POST /api/flagsmith/webhook`, `POST /api/launch`, `GET /api/launches`.
+
+Each FlagKit project gets **its own Flagsmith organisation** (`FlagKit: <project>`): self-hosted Flagsmith's free plan allows one project per organisation (`MAX_PROJECTS_IN_FREE_PLAN = 1`).
 
 ---
 
@@ -68,8 +69,8 @@ Both modes use these exact flag keys and offline fallback defaults:
 2. **`flagsmith-nodejs` Import Syntax:**
    - Always use named import: `const { Flagsmith } = require("flagsmith-nodejs");` (or `import { Flagsmith } from "flagsmith-nodejs";`). Never default-import.
 3. **Dual-Key Architecture (Mandatory in `Full Showcase`):**
-   - Frontend React MUST evaluate `welcome_banner` and `ui_theme_config` directly using the **Client-Side Environment Key** (`VITE_FLAGSMITH_CLIENT_KEY`) via the `flagsmith` browser SDK.
-   - Backend Express MUST evaluate `enable_notes_api` and `max_note_length` using the **Server-Side Environment Key** (`FLAGSMITH_SERVER_KEY`) with `enableLocalEvaluation: true`.
+   - Frontend React MUST evaluate `mission_name` and `rocket_livery` (and Minimal's `demo_feature`) directly using the **Client-Side Environment Key** (`VITE_FLAGSMITH_CLIENT_KEY`) via the `flagsmith` browser SDK.
+   - Backend Express MUST evaluate `launch_enabled` and `countdown_seconds` using the **Server-Side Environment Key** (`FLAGSMITH_SERVER_KEY`) with `enableLocalEvaluation: true`.
 4. **REST API Auth Header:**
    - Management API calls in `bootstrap/` and `cli/` use `Authorization: Api-Key <ADMIN_API_TOKEN>` against `/api/v1/...`.
 5. **UI Simplicity Mandate:**

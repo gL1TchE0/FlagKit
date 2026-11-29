@@ -5,8 +5,8 @@
  *   GET  /api/flags               server-side local evaluation snapshot
  *   GET  /api/flags/stream        SSE: pushes `flag_update` on every change
  *   POST /api/flagsmith/webhook   Flagsmith webhook -> refresh RAM cache -> SSE
- *   GET  /api/notes               list notes (MongoDB)
- *   POST /api/notes               guarded by `enable_notes_api`, validated by `max_note_length`
+ *   POST /api/launch              ignition: guarded by `launch_enabled` (checked at T-0)
+ *   GET  /api/launches            mission log (MongoDB)
  *
  * start.sh copies this file to server.js when you pick "Full Showcase".
  */
@@ -27,7 +27,7 @@ app.use(express.json({ limit: "1mb", verify: (req, res, buf) => (req.rawBody = b
 app.use("/api", require("./routes/health"));
 app.use("/api", require("./routes/flags"));
 app.use("/api", require("./routes/webhook"));
-app.use("/api", require("./routes/notes"));
+app.use("/api", require("./routes/launches"));
 
 app.use((req, res) => res.status(404).json({ error: "Not found" }));
 app.use((err, req, res, next) => {
@@ -40,7 +40,7 @@ app.use((err, req, res, next) => {
 flagsmith.on("change", ({ trigger }) => sseHub.broadcast({ trigger }));
 
 app.listen(config.port, () => {
-  console.log(`[http] FlagKit MERN (showcase) listening on http://localhost:${config.port}`);
+  console.log(`[http] FlagKit MERN (Mission Control) listening on http://localhost:${config.port}`);
   flagsmith.start();
   connectWithRetry();
 });

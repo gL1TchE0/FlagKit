@@ -160,20 +160,46 @@ FLAGSMITH_ADMIN_PASSWORD=$FLAGSMITH_ADMIN_PASSWORD
 EOF
 
 bold "Starting Flagsmith + bootstrap + $PROJECT_NAME ($STACK) …"
+STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 docker compose --profile "$STACK" up -d --build
 
-# ---- 7. wait until the backend has Flagsmith keys -----------------------------
+# ---- 7. wait for THIS run's bootstrap to finish -------------------------------
+# Otherwise a backend still holding a previous project's keys would look healthy.
+printf "Waiting for bootstrap to seed Flagsmith project '%s'" "$PROJECT_NAME"
+for _ in $(seq 1 120); do
+  LOGS="$(docker compose logs --no-log-prefix --since "$STARTED_AT" bootstrap 2>/dev/null || true)"
+  if printf '%s' "$LOGS" | grep -q "Done ✔"; then
+    echo " ✔"
+    break
+  fi
+  if [ "$(printf '%s\n' "$LOGS" | grep -c "FAILED")" -ge 3 ]; then
+    echo
+    printf '%s\n' "$LOGS" | grep "FAILED" | tail -1 >&2
+    die "bootstrap keeps failing (see above). Logs: docker compose logs bootstrap"
+  fi
+  printf "."
+  sleep 2
+done
+sleep 6 # backends re-read the shared config every 5s
+# The frontend reads its client-side key once at startup: restart it so it
+# picks up this project's key (not the previously running project's).
+[ "$STACK" = "mern" ] && docker compose --profile mern restart mern-frontend >/dev/null 2>&1
+
+# ---- 8. wait until the backend has Flagsmith keys -----------------------------
 if command -v curl >/dev/null 2>&1; then
   printf "Waiting for the %s backend to connect to Flagsmith" "$STACK"
+  HEALTHY="no"
   for _ in $(seq 1 90); do
     if curl -s http://localhost:4000/api/health 2>/dev/null | grep -q '"flagsmithConnected":true'; then
       echo " ✔"
+      HEALTHY="yes"
       break
     fi
     printf "."
     sleep 2
   done
   echo
+  [ "$HEALTHY" = "yes" ] || die "the $STACK backend did not become healthy. Logs: docker compose --profile $STACK logs ${STACK}-backend"
 fi
 
 bold "FlagKit is up: $PROJECT_NAME ($STACK / $MODE)"

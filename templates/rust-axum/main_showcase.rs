@@ -4,8 +4,8 @@
 //!   GET  /api/flags               server-side local evaluation snapshot
 //!   GET  /api/flags/stream        SSE: pushes `flag_update` on every change
 //!   POST /api/flagsmith/webhook   Flagsmith webhook -> refresh cache -> SSE
-//!   GET  /api/notes               list notes (in-memory store)
-//!   POST /api/notes               guarded by `enable_notes_api`, validated by `max_note_length`
+//!   POST /api/launch              ignition: guarded by `launch_enabled` (Mission Control)
+//!   GET  /api/launches            mission log (in-memory store)
 //!
 //! start.sh copies this file to src/main.rs when you pick "Full Showcase".
 
@@ -29,7 +29,7 @@ use tower_http::cors::{Any, CorsLayer};
 
 struct AppState {
     flags: Arc<FlagService>,
-    notes: Mutex<Vec<Value>>,
+    launches: Mutex<Vec<Value>>,
     next_id: AtomicU64,
 }
 type Shared = State<Arc<AppState>>;
@@ -89,37 +89,35 @@ async fn webhook(State(s): Shared, headers: HeaderMap, body: Bytes) -> ApiResult
     (StatusCode::OK, Json(json!({ "ok": true, "refreshed": refreshed, "changedFlag": changed, "clients": clients })))
 }
 
-async fn list_notes(State(s): Shared) -> Json<Value> {
-    let notes = s.notes.lock().unwrap();
-    Json(Value::Array(notes.iter().rev().cloned().collect()))
+async fn list_launches(State(s): Shared) -> Json<Value> {
+    let launches = s.launches.lock().unwrap();
+    Json(Value::Array(launches.iter().rev().take(10).cloned().collect()))
 }
 
-async fn create_note(State(s): Shared, Json(body): Json<Value>) -> ApiResult {
+/// Ignition at T-0: the go/no-go is re-checked here by server-side local evaluation.
+async fn launch(State(s): Shared, Json(body): Json<Value>) -> ApiResult {
     let flags = s.flags.clone();
     let evaluated = blocking(move || flags.evaluate()).await;
-    if let Err(denied) = require_flag(&evaluated["flags"], "enable_notes_api") {
+    if let Err(denied) = require_flag(&evaluated["flags"], "launch_enabled") {
         return denied;
     }
-    let text = body["text"].as_str().unwrap_or("").trim().to_string();
-    if text.is_empty() {
-        return (StatusCode::BAD_REQUEST, Json(json!({ "error": "text is required" })));
-    }
-    let max_length = evaluated["flags"]["max_note_length"]["value"].as_u64().unwrap_or(100) as usize;
-    let length = text.chars().count();
-    if length > max_length {
-        let error = format!("Note is too long ({length}/{max_length})");
-        return (StatusCode::UNPROCESSABLE_ENTITY, Json(json!({ "error": error, "flag": "max_note_length" })));
-    }
-    let note = json!({ "id": s.next_id.fetch_add(1, Ordering::Relaxed), "text": text, "createdAt": now_ms() });
-    s.notes.lock().unwrap().push(note.clone());
-    (StatusCode::CREATED, Json(note))
+    let mission: String = body["mission"].as_str().unwrap_or("").trim().chars().take(60).collect();
+    let record = json!({
+        "id": s.next_id.fetch_add(1, Ordering::Relaxed),
+        "mission": (if mission.is_empty() { "Hello Flagsmith".to_string() } else { mission }),
+        "countdownSeconds": evaluated["flags"]["countdown_seconds"]["value"].as_u64().unwrap_or(5),
+        "role": (if body["role"] == "crew" { "crew" } else { "visitor" }),
+        "createdAt": now_ms(),
+    });
+    s.launches.lock().unwrap().push(record.clone());
+    (StatusCode::CREATED, Json(record))
 }
 
 #[tokio::main]
 async fn main() {
     let flags = FlagService::new();
     flags.start();
-    let state = Arc::new(AppState { flags, notes: Mutex::new(Vec::new()), next_id: AtomicU64::new(1) });
+    let state = Arc::new(AppState { flags, launches: Mutex::new(Vec::new()), next_id: AtomicU64::new(1) });
 
     let origins: Vec<HeaderValue> = config("CORS_ORIGIN", "http://localhost:5173").split(',').filter_map(|o| o.trim().parse().ok()).collect();
     let cors = CorsLayer::new().allow_origin(origins).allow_methods(Any).allow_headers(Any);
@@ -129,11 +127,12 @@ async fn main() {
         .route("/api/flags", get(get_flags))
         .route("/api/flags/stream", get(stream))
         .route("/api/flagsmith/webhook", post(webhook))
-        .route("/api/notes", get(list_notes).post(create_note))
+        .route("/api/launch", post(launch))
+        .route("/api/launches", get(list_launches))
         .layer(cors)
         .with_state(state);
 
     let listener = tokio::net::TcpListener::bind("0.0.0.0:4000").await.expect("port 4000 in use");
-    println!("[http] FlagKit Rust (showcase) listening on http://localhost:4000");
+    println!("[http] FlagKit Rust (Mission Control) listening on http://localhost:4000");
     axum::serve(listener, app).await.unwrap();
 }

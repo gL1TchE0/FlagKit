@@ -31,39 +31,39 @@ Choose a stack and a mode. The first run builds images (~4 minutes); after that 
 | App (MERN only) | http://localhost:5173 |
 | API (every stack) | http://localhost:4000/api/health · `/api/flags` |
 | Flagsmith dashboard | http://localhost:8000. Log in as `admin@flagkit.dev`; the password is printed by `start.sh` and saved in `.env` |
-| Your code | `./workspace/<stack>`, which is yours to edit |
+| Your code | `./workspace/<project-name>`, which is yours to edit |
 
-Open Flagsmith → **FlagKit Starter → Development**, toggle a flag, and watch the app update without a refresh (usually 1–2 seconds).
+Open Flagsmith → your project → **Development**, toggle a flag, and watch the app update without a refresh (usually 1–2 seconds).
 
-Non-interactive: `./start.sh mern showcase`, `./start.sh python minimal`, `./start.sh rust showcase -y` (`-y` replaces an existing workspace without asking).
+Non-interactive: `./start.sh <stack> <mode> <project-name> [admin-email] [-y]`, e.g. `./start.sh mern showcase my-app -y` (`-y` replaces an existing workspace without asking). Stop with `./stop.sh`.
 
 ## Stacks and modes
 
 | | Minimal ("Blank Canvas") | Full Showcase *(default)* |
 | --- | --- | --- |
-| **MERN** | Card showing DB + Flagsmith status and live `demo_feature` | Notes app using all 4 flag types, Free/Pro segments, SSE hot reload |
-| **Python** (FastAPI) | `/api/health`, `/api/flags` (`demo_feature`) | Same API as MERN: notes, SSE stream, webhook (in-memory store) |
-| **Rust** (Axum) | `/api/health`, `/api/flags` (`demo_feature`) | Same API as MERN: notes, SSE stream, webhook (in-memory store) |
+| **MERN** | **"Hello, Flagsmith" light bulb**: `demo_feature` switches it on/off live | **Mission Control**: launch a rocket with all 4 flag types, Visitor/Crew segment, live kill switch |
+| **Python** (FastAPI) | `/api/health`, `/api/flags` (`demo_feature`) | Same API as MERN: launch, mission log, SSE stream, webhook (in-memory store) |
+| **Rust** (Axum) | `/api/health`, `/api/flags` (`demo_feature`) | Same API as MERN: launch, mission log, SSE stream, webhook (in-memory store) |
 
-`start.sh` copies `templates/<stack>` into `workspace/<stack>`, activates the chosen entry file (`server.js`, `App.jsx`, `main.py` or `src/main.rs`) and runs `docker compose --profile <stack> up -d --build`. Only one stack runs at a time, because they share port 4000.
+`start.sh` copies `templates/<stack>` into `workspace/<project-name>` (plus that mode's `flags.schema.json`), activates the chosen entry file (`server.js`, `App.jsx`, `main.py` or `src/main.rs`) and runs `docker compose --profile <stack> up -d --build`. Only one stack runs at a time, because they share port 4000.
 
 ## The flags
 
-Defined once in [`shared/flags.schema.json`](shared/flags.schema.json). That file seeds Flagsmith and supplies the offline defaults in every stack.
+Each mode has its own schema in [`templates/schemas/`](templates/schemas/), copied into the project as `flags.schema.json`. It seeds that project's Flagsmith project and supplies the offline defaults.
 
 | Flag | Type | Evaluated by | Controls |
 | --- | --- | --- | --- |
-| `demo_feature` | Boolean | backend + frontend | Minimal mode's ON/OFF card |
-| `enable_notes_api` | Boolean | **backend** (local eval) | Kill switch for `POST /api/notes` (403 when off) |
-| `welcome_banner` | String | **frontend** (client SDK) | Top banner text |
-| `max_note_length` | Number | **backend** (local eval) | Live character counter + server validation (422) |
-| `ui_theme_config` | JSON | **frontend** (client SDK) | Card title, accent colour, timestamps. **Pro users** get an override via the `pro_users` segment |
+| `demo_feature` | Boolean | frontend (client SDK) | **Minimal:** the light bulb, on or off |
+| `launch_enabled` | Boolean | **backend** (local eval) | Go/no-go at ignition (`POST /api/launch` → 403 when off). Turning it off mid-countdown aborts the launch |
+| `mission_name` | String | **frontend** (client SDK) | Name painted on the rocket |
+| `countdown_seconds` | Number | **backend** (local eval, pushed over SSE) | Countdown length |
+| `rocket_livery` | JSON | **frontend** (client SDK) | Rocket colours `{ body, stripe, flame }`. **Crew** get a gold override via the `crew_members` segment |
 
-In the MERN showcase, the **Free User / Pro User** switch calls `flagsmith.identify(id, { plan })`. Pro users match the `pro_users` segment and get a different title and colour.
+In Mission Control, the **Visitor / Crew** switch calls `flagsmith.identify(id, { role })`. Crew members match the `crew_members` segment and their rocket turns gold.
 
 ## How the live updates work
 
-1. **Bootstrap** (runs on every `up`, idempotent) creates the admin, project, flags, `pro_users` segment, a **server-side key**, an **admin API key** and a webhook. It writes them to `./.env` and a shared Docker volume.
+1. **Bootstrap** (runs on every `up`, idempotent) creates the admin, a dedicated organisation + project, the flags, the `crew_members` segment (Showcase), a **server-side key**, an **admin API key** and a webhook. It writes them to `./.env` and a shared Docker volume.
 2. Each **backend** evaluates flags **in-process** (local evaluation with the `ser.…` key), so no network call is made per request, and flags keep working from RAM if Flagsmith goes down.
 3. When a flag changes, Flagsmith's **webhook** hits `POST /api/flagsmith/webhook`. The backend verifies the HMAC signature, refreshes its cache and pushes `flag_update` over **SSE** (`GET /api/flags/stream`).
 4. The **React** app re-fetches its client-side flags on each event and re-renders. The footer shows the webhook → UI latency.
@@ -76,7 +76,8 @@ In the MERN showcase, the **Free User / Pro User** switch calls `flagsmith.ident
 | `GET /api/flags` | `{ source: "local_cache" \| "offline_fallback", flags: { name: { enabled, value } } }` |
 | `GET /api/flags/stream` | SSE `flag_update` events |
 | `POST /api/flagsmith/webhook` | Flagsmith webhook receiver |
-| `GET /api/notes` · `POST /api/notes {text}` | Notes (MongoDB for MERN, in-memory for Python/Rust) |
+| `POST /api/launch {mission, role}` | Ignition: 201, or 403 when `launch_enabled` is off |
+| `GET /api/launches` | Mission log (MongoDB for MERN, in-memory for Python/Rust) |
 
 ## Flag sync CLI
 
@@ -110,6 +111,7 @@ workspace/             your working copy (generated by start.sh, git-ignored)
 - **Local evaluation needs the server-side key** (`ser.…`); the browser uses the client-side key.
 - **Flagsmith stores JSON as strings.** Every stack parses `json` flags and falls back to the schema default on bad JSON.
 - **The Rust SDK is blocking.** The template keeps it on its own thread and uses `spawn_blocking`.
+- **One project per organisation on self-hosted Flagsmith's free plan** (`MAX_PROJECTS_IN_FREE_PLAN = 1`, not configurable). Bootstrap therefore gives every FlagKit project its own organisation, `FlagKit: <project>`.
 - **Webhooks are queued** by `flagsmith-task-processor` (~1–2s). After that, webhook → UI is ~30–100ms.
 
 ## Running outside Docker

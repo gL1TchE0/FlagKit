@@ -5,10 +5,10 @@
  *
  *  1. wait for Flagsmith /health
  *  2. log in as the admin user (sign up on first run, password generated)
- *  3. ensure organisation "FlagKit" -> project "FlagKit Starter" -> environment "Development"
+ *  3. ensure organisation "FlagKit: <project>" -> project "<project>" -> environment "Development"
  *     then create an organisation master API key (ADMIN_API_TOKEN) and use it from here on
  *  4. create flags from shared/flags.schema.json (missing ones only)
- *  5. create the demo `pro_users` segment + override (bootstrap/segments.js)
+ *  5. create the demo `crew_members` segment + override (bootstrap/segments.js)
  *  6. ensure a server-side environment key (ser.…) for local evaluation
  *  7. ensure the webhook -> backend.flagkit.local:4000 (any stack; HMAC secret)
  *  8. write CLIENT / SERVER keys + ADMIN_API_TOKEN into the shared env file(s)
@@ -33,11 +33,14 @@ const cfg = {
   envFile: ENV_FILE,
   projectEnvFile: process.env.FLAGKIT_PROJECT_ENV_FILE || null,
   configFile: process.env.FLAGKIT_CONFIG_FILE || null,
-  organisation: env("FLAGKIT_ORGANISATION", "FlagKit"),
   project: env("FLAGKIT_PROJECT", "FlagKit Starter"),
   environment: env("FLAGKIT_ENVIRONMENT", "Development"),
   serverKeyName: "flagkit-backend",
 };
+// Self-hosted Flagsmith's free plan allows ONE project per organisation
+// (MAX_PROJECTS_IN_FREE_PLAN = 1, hard-coded), so every FlagKit project gets
+// its own organisation. Override with FLAGKIT_ORGANISATION if you have a licence.
+cfg.organisation = env("FLAGKIT_ORGANISATION", `FlagKit: ${cfg.project}`);
 
 const log = (msg) => console.log(`[bootstrap] ${msg}`);
 
@@ -100,6 +103,8 @@ async function ensureSegments(api, { projectId, environment, schema }) {
   const segments = await api.listSegments(projectId);
 
   for (const def of SEGMENTS) {
+    // Skip segments whose flags this project doesn't have (e.g. Minimal mode).
+    if (!Object.keys(def.overrides).some((name) => features.has(name))) continue;
     const segment =
       segments.find((s) => s.name === def.name) ??
       (await api.createSegment(projectId, { name: def.name, description: def.description, conditions: def.conditions }));
@@ -128,9 +133,13 @@ async function ensureSegments(api, { projectId, environment, schema }) {
 async function ensureAdminApiToken(userApi, organisationId, existingToken) {
   if (existingToken) {
     try {
-      await new FlagsmithApi(cfg.flagsmithUrl, { apiKey: existingToken }).listProjects(organisationId);
-      log("Admin API key exists (ADMIN_API_TOKEN)");
-      return existingToken;
+      // A master key belongs to exactly one organisation: only reuse it for that one.
+      const orgs = await new FlagsmithApi(cfg.flagsmithUrl, { apiKey: existingToken }).listOrganisations();
+      if (orgs.some((o) => o.id === organisationId)) {
+        log("Admin API key exists (ADMIN_API_TOKEN)");
+        return existingToken;
+      }
+      log("Stored ADMIN_API_TOKEN belongs to another organisation; creating one for this project");
     } catch {
       log("Stored ADMIN_API_TOKEN no longer valid; creating a new one");
     }

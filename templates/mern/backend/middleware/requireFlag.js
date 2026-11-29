@@ -1,7 +1,7 @@
 /**
  * Reusable Express route guard backed by server-side local evaluation:
  *
- *   router.post("/notes", requireFlag("enable_notes_api"), handler)
+ *   router.post("/launch", requireFlag("launch_enabled"), handler)
  *
  * Responds 403 `{ error: "Feature disabled", flag }` when the flag is OFF,
  * otherwise exposes the evaluated flags as `req.flags` and continues.

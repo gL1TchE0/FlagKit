@@ -1,24 +1,17 @@
 /**
- * FlagKit MINIMAL ("Blank Canvas").
- * One card: database status, Flagsmith status, and the live `demo_feature` flag.
- * Toggle `demo_feature` at http://localhost:8000 and watch it flip, no refresh.
+ * FlagKit MINIMAL: "Hello, Flagsmith" light bulb.
+ * One boolean flag (`demo_feature`) switches the light. Toggle it at
+ * http://localhost:8000 and the bulb turns on/off live, with no refresh.
  */
 import { useEffect, useState } from "react";
 import { API_URL, flagsmith, initFlagsmith, onHotReload } from "./flagkit";
-
-function Status({ label, ok, okText = "Connected", badText = "Offline" }) {
-  return (
-    <div className="row">
-      <span>{label}</span>
-      <span className={`pill ${ok ? "on" : "off"}`}>{ok ? okText : badText}</span>
-    </div>
-  );
-}
+import Bulb from "./art/Bulb";
 
 export default function App() {
   const [, rerender] = useState(0);
   const [flagsmithOk, setFlagsmithOk] = useState(false);
   const [dbOk, setDbOk] = useState(false);
+  const [latency, setLatency] = useState(null);
 
   useEffect(() => {
     const refresh = () => rerender((n) => n + 1);
@@ -32,25 +25,29 @@ export default function App() {
     checkHealth();
     const timer = setInterval(checkHealth, 5000);
 
-    const unsubscribe = onHotReload(refresh);
+    const unsubscribe = onHotReload(({ latencyMs }) => {
+      if (latencyMs !== null) setLatency(latencyMs);
+      refresh();
+    });
     return () => {
       clearInterval(timer);
       unsubscribe();
     };
   }, []);
 
-  const demoOn = flagsmith.hasFeature("demo_feature");
+  const on = flagsmith.hasFeature("demo_feature");
 
   return (
-    <main className="container">
-      <section className="card">
-        <h1>FlagKit Starter</h1>
-        <p className="muted">Blank canvas: MongoDB + Express + React + self-hosted Flagsmith.</p>
-        <Status label="Database" ok={dbOk} />
-        <Status label="Flagsmith" ok={flagsmithOk} badText="Offline (schema defaults)" />
-        <Status label="demo_feature" ok={demoOn} okText="ON" badText="OFF" />
-        <p className="muted small">Toggle <code>demo_feature</code> in Flagsmith (localhost:8000). This card updates instantly.</p>
-      </section>
+    <main className={`room ${on ? "lit" : "dark"}`}>
+      <Bulb on={on} />
+      <h1>Hello, Flagsmith</h1>
+      <p className="subtitle">
+        <code>demo_feature</code> is <strong>{on ? "ON" : "OFF"}</strong>. Flip it in Flagsmith (localhost:8000).
+      </p>
+      <p className="status">
+        <span className={dbOk ? "dot on" : "dot"} /> Database · <span className={flagsmithOk ? "dot on" : "dot"} /> Flagsmith
+        {latency !== null && <> · switched {latency}ms after the webhook</>}
+      </p>
     </main>
   );
 }

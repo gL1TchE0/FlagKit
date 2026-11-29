@@ -25,7 +25,9 @@ log = logging.getLogger("flagkit")
 
 # This file lives at <project-dir> (e.g. workspace/<project-name>).
 PROJECT_ROOT = Path(__file__).resolve().parent
-REPO_ROOT = Path(__file__).resolve().parents[2]
+# <repo>/workspace/<project> locally; inside Docker the code sits at /app (no repo above it).
+_parents = Path(__file__).resolve().parents
+REPO_ROOT = _parents[2] if len(_parents) > 2 else PROJECT_ROOT
 default_env = PROJECT_ROOT / ".env" if (PROJECT_ROOT / ".env").exists() else REPO_ROOT / ".env"
 ENV_FILE = Path(os.environ.get("FLAGKIT_ENV_FILE", default_env))
 default_schema = PROJECT_ROOT / "flags.schema.json" if (PROJECT_ROOT / "flags.schema.json").exists() else REPO_ROOT / "shared/flags.schema.json"

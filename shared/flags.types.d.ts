@@ -7,41 +7,41 @@
 /** Every flag known to the schema and/or Flagsmith. */
 export type FlagName =
   | "demo_feature"
-  | "enable_notes_api"
-  | "welcome_banner"
-  | "max_note_length"
-  | "ui_theme_config";
+  | "launch_enabled"
+  | "mission_name"
+  | "countdown_seconds"
+  | "rocket_livery";
 
 /** Remote-config value type of each flag (`null` for pure on/off flags). */
 export interface FlagValues {
   /**
    * Minimal mode: proves the SDK + database connection
-   * @origin schema + Flagsmith
+   * @origin schema only (not in Flagsmith yet)
    */
   demo_feature: null;
   /**
-   * Backend kill-switch for POST /api/notes (server-side local evaluation)
+   * Go/no-go: backend kill-switch checked at ignition (POST /api/launch, server-side local evaluation)
    * @origin schema + Flagsmith
    */
-  enable_notes_api: null;
+  launch_enabled: null;
   /**
-   * Top banner text, evaluated directly by the frontend client SDK
+   * Name painted on the rocket, evaluated directly by the frontend client SDK
    * @origin schema + Flagsmith
    */
-  welcome_banner: string;
+  mission_name: string;
   /**
-   * Max note length: live counter on the frontend + validation on the backend
+   * Countdown length before ignition (backend local evaluation, pushed to the browser over SSE)
    * @origin schema + Flagsmith
    */
-  max_note_length: number;
+  countdown_seconds: number;
   /**
-   * Remote UI config (title, accent, showTimestamps); Pro users get a segment override
+   * Rocket colours (frontend client SDK); crew members get a gold override via the crew_members segment
    * @origin schema + Flagsmith
    */
-  ui_theme_config: {
-    title: string;
-    accent: string;
-    showTimestamps: boolean;
+  rocket_livery: {
+    body: string;
+    stripe: string;
+    flame: string;
   };
 }
 
