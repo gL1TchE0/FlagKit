@@ -1,0 +1,4 @@
+# Paths are relative to the build context (the project folder).
+**/.env
+**/.env.*
+frontend

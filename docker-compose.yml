@@ -217,6 +217,72 @@ services:
       bootstrap:
         condition: service_started
 
+  # ---- Backend: Go (net/http) (profile: go) ----------------------------------
+  go-backend:
+    profiles: [go]
+    build:
+      context: ${PROJECT_DIR:-./workspace/flagkit}
+      dockerfile: backend/Dockerfile
+    <<: *flagkit-backend
+    depends_on:
+      bootstrap:
+        condition: service_started
+
+  # ---- Backend: Java (Javalin) (profile: java) -------------------------------
+  java-backend:
+    profiles: [java]
+    build:
+      context: ${PROJECT_DIR:-./workspace/flagkit}
+      dockerfile: backend/Dockerfile
+    <<: *flagkit-backend
+    depends_on:
+      bootstrap:
+        condition: service_started
+
+  # ---- Backend: .NET (ASP.NET Core minimal API) (profile: dotnet) ------------
+  dotnet-backend:
+    profiles: [dotnet]
+    build:
+      context: ${PROJECT_DIR:-./workspace/flagkit}
+      dockerfile: backend/Dockerfile
+    <<: *flagkit-backend
+    depends_on:
+      bootstrap:
+        condition: service_started
+
+  # ---- Backend: Ruby (Sinatra + Puma) (profile: ruby) ------------------------
+  ruby-backend:
+    profiles: [ruby]
+    build:
+      context: ${PROJECT_DIR:-./workspace/flagkit}
+      dockerfile: backend/Dockerfile
+    <<: *flagkit-backend
+    depends_on:
+      bootstrap:
+        condition: service_started
+
+  # ---- Backend: PHP (profile: php) -------------------------------------------
+  php-backend:
+    profiles: [php]
+    build:
+      context: ${PROJECT_DIR:-./workspace/flagkit}
+      dockerfile: backend/Dockerfile
+    <<: *flagkit-backend
+    depends_on:
+      bootstrap:
+        condition: service_started
+
+  # ---- Backend: Elixir (Plug + Bandit) (profile: elixir) ---------------------
+  elixir-backend:
+    profiles: [elixir]
+    build:
+      context: ${PROJECT_DIR:-./workspace/flagkit}
+      dockerfile: backend/Dockerfile
+    <<: *flagkit-backend
+    depends_on:
+      bootstrap:
+        condition: service_started
+
   # ---- Frontend: React + Vite on :5173 (profile: react) -----------------------
   react-frontend:
     profiles: [react]

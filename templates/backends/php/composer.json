@@ -1,0 +1,11 @@
+{
+  "name": "flagkit/php-backend",
+  "description": "FlagKit PHP backend: Flagsmith evaluation + webhook -> SSE",
+  "type": "project",
+  "require": {
+    "php": ">=8.2",
+    "flagsmith/flagsmith-php-client": "^4.4",
+    "guzzlehttp/guzzle": "^7.9"
+  },
+  "config": { "sort-packages": true }
+}

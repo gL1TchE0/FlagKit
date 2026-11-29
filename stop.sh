@@ -88,10 +88,10 @@ fi
 if [ "$TARGET" = "all" ]; then
   bold "Stopping all FlagKit containers (Flagsmith, backends, frontends, databases)..."
   if [ "$REMOVE_VOLUMES" = "yes" ]; then
-    docker compose --profile express --profile python --profile rust --profile react --profile nextjs down -v --remove-orphans
+    docker compose --profile express --profile python --profile rust --profile go --profile java --profile dotnet --profile ruby --profile php --profile elixir --profile react --profile nextjs down -v --remove-orphans
     echo "All containers and volumes stopped and removed."
   else
-    docker compose --profile express --profile python --profile rust --profile react --profile nextjs down --remove-orphans
+    docker compose --profile express --profile python --profile rust --profile go --profile java --profile dotnet --profile ruby --profile php --profile elixir --profile react --profile nextjs down --remove-orphans
     echo "All FlagKit containers stopped."
   fi
   exit 0
@@ -123,7 +123,7 @@ fi
 bold "Stopping project '$TARGET'${BACKEND:+ ($BACKEND${FRONTEND:+ + $FRONTEND})}..."
 
 # Only one project runs at a time, so its containers are the running app services.
-APP_FILTERS='--filter name=express-backend --filter name=python-backend --filter name=rust-backend --filter name=react-frontend --filter name=nextjs-frontend --filter name=mongodb --filter name=mern-backend --filter name=mern-frontend'
+APP_FILTERS='--filter name=express-backend --filter name=python-backend --filter name=rust-backend --filter name=go-backend --filter name=java-backend --filter name=dotnet-backend --filter name=ruby-backend --filter name=php-backend --filter name=elixir-backend --filter name=react-frontend --filter name=nextjs-frontend --filter name=mongodb --filter name=mern-backend --filter name=mern-frontend'
 # shellcheck disable=SC2086
 CONTAINERS=$(docker ps -q $APP_FILTERS)
 

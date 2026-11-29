@@ -6,7 +6,7 @@ We are refactoring our existing repository (`https://github.com/gL1TchE0/flagsmi
 **CRITICAL RULE:** Do **NOT** clone, fork, or modify Flagsmith's internal Django/React source code. All interaction happens via Flagsmith's public **REST Management API**, **Webhooks**, and official **SDKs**.
 
 When a developer runs `./start.sh` (no arguments; everything is asked via prompts), they choose a project name, then:
-1. **Backend:** `1) Node.js` (Express + MongoDB), `2) Python` (FastAPI), `3) Rust` (Axum)
+1. **Backend** (every language with an official Flagsmith server SDK): `1) Node.js` (Express + MongoDB), `2) Python` (FastAPI), `3) Rust` (Axum), `4) Go` (net/http), `5) Java` (Javalin), `6) .NET` (ASP.NET Core), `7) Ruby` (Sinatra + Puma), `8) PHP` (built-in server), `9) Elixir` (Plug + Bandit)
 2. **Frontend:** `1) React` (Vite, :5173), `2) Next.js` (:3000), `3) None` (API only). Any frontend works with any backend: all backends implement the same API.
 3. **Template Complexity:**
    - `1) Minimal ("Blank Canvas")`: Database/SDK connection + safe offline defaults + **1 Boolean flag (`demo_feature`)** lighting a "Hello, Flagsmith" bulb, an ultra-clean boilerplate ready to build a real app on immediately.
@@ -31,7 +31,8 @@ flagsmith-mern/
 │   ├── backends/
 │   │   ├── express/            # Express + MongoDB + Local Eval + Webhook/SSE Hub (server.minimal.js & server.showcase.js)
 │   │   ├── python-fastapi/     # FastAPI + flagsmith Python SDK (main_minimal.py & main_showcase.py)
-│   │   └── rust-axum/          # Axum + flagsmith Rust crate (main_minimal.rs & main_showcase.rs)
+│   │   ├── rust-axum/          # Axum + flagsmith Rust crate (main_minimal.rs & main_showcase.rs)
+│   │   └── go/ java/ dotnet/ ruby/ php/ elixir/   # single entry point each; Mission Control routes enable when the schema has `launch_enabled`
 │   ├── frontends/
 │   │   ├── react/              # Vite + React (App.minimal.jsx & App.showcase.jsx)
 │   │   └── nextjs/             # Next.js App Router (same App.minimal.jsx & App.showcase.jsx as client components)
@@ -73,7 +74,8 @@ Each FlagKit project gets **its own Flagsmith organisation** (`FlagKit: <project
    - Always use named import: `const { Flagsmith } = require("flagsmith-nodejs");` (or `import { Flagsmith } from "flagsmith-nodejs";`). Never default-import.
 3. **Dual-Key Architecture (Mandatory in `Full Showcase`):**
    - Frontend React MUST evaluate `mission_name` and `rocket_livery` (and Minimal's `demo_feature`) directly using the **Client-Side Environment Key** (`VITE_FLAGSMITH_CLIENT_KEY`) via the `flagsmith` browser SDK.
-   - Every backend (Express, FastAPI, Axum) MUST evaluate `launch_enabled` and `countdown_seconds` using the **Server-Side Environment Key** (`FLAGSMITH_SERVER_KEY`) with `enableLocalEvaluation: true`.
+   - Every backend (all nine languages) MUST evaluate `launch_enabled` and `countdown_seconds` using the **Server-Side Environment Key** (`FLAGSMITH_SERVER_KEY`) with `enableLocalEvaluation: true`.
+   - Where an SDK has no public on-demand refresh (.NET, Elixir) or no long-lived process (PHP), the backend fetches the environment document itself with the server-side key and evaluates it in-process with the SDK (offline handler / `get_environment_flags(env)`), so webhook updates stay instant.
 4. **REST API Auth Header:**
    - Management API calls in `bootstrap/` and `cli/` use `Authorization: Api-Key <ADMIN_API_TOKEN>` against `/api/v1/...`.
 5. **UI Simplicity Mandate:**

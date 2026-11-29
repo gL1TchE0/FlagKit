@@ -69,8 +69,9 @@ fi
 # ---- 2. backend / frontend / mode --------------------------------------------
 if [ "$SCAFFOLD" = "yes" ]; then
   echo
-  case "$(choose "Backend" 1 "Node.js  (Express + MongoDB)" "Python   (FastAPI)" "Rust     (Axum)")" in
-    1) BACKEND=express ;; 2) BACKEND=python ;; 3) BACKEND=rust ;;
+  case "$(choose "Backend (official Flagsmith server SDK, local evaluation)" 1     "Node.js  (Express + MongoDB)" "Python   (FastAPI)" "Rust     (Axum)" "Go       (net/http)"     "Java     (Javalin)" ".NET     (ASP.NET Core)" "Ruby     (Sinatra)" "PHP" "Elixir   (Plug + Bandit)")" in
+    1) BACKEND=express ;; 2) BACKEND=python ;; 3) BACKEND=rust ;; 4) BACKEND=go ;; 5) BACKEND=java ;;
+    6) BACKEND=dotnet ;; 7) BACKEND=ruby ;; 8) BACKEND=php ;; 9) BACKEND=elixir ;;
   esac
   echo
   case "$(choose "Frontend" 1 "React    (Vite)            http://localhost:5173" "Next.js                    http://localhost:3000" "None     (API only)")" in
@@ -81,7 +82,7 @@ if [ "$SCAFFOLD" = "yes" ]; then
     1) MODE=minimal ;; 2) MODE=showcase ;;
   esac
 fi
-case "$BACKEND" in express | python | rust) ;; *) die "unknown backend '$BACKEND' in $DEST/.flagkit-meta" ;; esac
+case "$BACKEND" in express | python | rust | go | java | dotnet | ruby | php | elixir) ;; *) die "unknown backend '$BACKEND' in $DEST/.flagkit-meta" ;; esac
 case "$FRONTEND" in react | nextjs | none) ;; *) die "unknown frontend '$FRONTEND' in $DEST/.flagkit-meta" ;; esac
 
 # ---- 3. admin account ----------------------------------------------------------
@@ -110,6 +111,7 @@ if [ "$SCAFFOLD" = "yes" ]; then
     express) BACKEND_TEMPLATE=templates/backends/express ;;
     python) BACKEND_TEMPLATE=templates/backends/python-fastapi ;;
     rust) BACKEND_TEMPLATE=templates/backends/rust-axum ;;
+    *) BACKEND_TEMPLATE="templates/backends/$BACKEND" ;;
   esac
   rm -rf "$DEST"
   mkdir -p "$DEST"
@@ -123,6 +125,7 @@ if [ "$SCAFFOLD" = "yes" ]; then
     express) cp "$DEST/backend/server.$MODE.js" "$DEST/backend/server.js" ;;
     python) cp "$DEST/backend/main_$MODE.py" "$DEST/backend/main.py" ;;
     rust) cp "$DEST/backend/main_$MODE.rs" "$DEST/backend/src/main.rs" ;;
+    *) ;; # single entry point: it enables the Mission Control routes when flags.schema.json has launch_enabled
   esac
   [ "$FRONTEND" = "none" ] || cp "$DEST/frontend/src/App.$MODE.jsx" "$DEST/frontend/src/App.jsx"
 
@@ -139,10 +142,11 @@ EOF
 fi
 
 # ---- 5. boot ------------------------------------------------------------------
-ALL_PROFILES="--profile express --profile python --profile rust --profile react --profile nextjs"
-# Only one project runs at a time (they share ports): stop any other stack.
-# shellcheck disable=SC2086
-docker compose $ALL_PROFILES stop express-backend mongodb python-backend rust-backend react-frontend nextjs-frontend >/dev/null 2>&1 || true
+ALL_BACKENDS="express python rust go java dotnet ruby php elixir"
+ALL_FRONTENDS="react nextjs"
+ALL_PROFILES=""; ALL_APP_SERVICES="mongodb"
+for b in $ALL_BACKENDS; do ALL_PROFILES="$ALL_PROFILES --profile $b"; ALL_APP_SERVICES="$ALL_APP_SERVICES $b-backend"; done
+for f in $ALL_FRONTENDS; do ALL_PROFILES="$ALL_PROFILES --profile $f"; ALL_APP_SERVICES="$ALL_APP_SERVICES $f-frontend"; done
 
 export PROJECT_DIR="$DEST" PROJECT_NAME FLAGKIT_PROJECT="$PROJECT_NAME"
 export FLAGSMITH_ADMIN_EMAIL="$ADMIN_EMAIL" FLAGSMITH_ADMIN_PASSWORD="$ADMIN_PASSWORD"
@@ -151,67 +155,114 @@ export FLAGSMITH_ADMIN_EMAIL="$ADMIN_EMAIL" FLAGSMITH_ADMIN_PASSWORD="$ADMIN_PAS
 touch .env
 sed -i.bak '/^PROJECT_DIR=/d;/^PROJECT_NAME=/d;/^FLAGKIT_PROJECT=/d;/^FLAGSMITH_ADMIN_EMAIL=/d;/^FLAGSMITH_ADMIN_PASSWORD=/d' .env 2>/dev/null || true
 rm -f .env.bak
-cat >> .env <<EOF
-PROJECT_DIR=$PROJECT_DIR
-PROJECT_NAME=$PROJECT_NAME
-FLAGKIT_PROJECT=$FLAGKIT_PROJECT
-FLAGSMITH_ADMIN_EMAIL=$FLAGSMITH_ADMIN_EMAIL
-FLAGSMITH_ADMIN_PASSWORD=$FLAGSMITH_ADMIN_PASSWORD
-EOF
+{
+  echo "PROJECT_DIR=$PROJECT_DIR"
+  echo "PROJECT_NAME=$PROJECT_NAME"
+  echo "FLAGKIT_PROJECT=$FLAGKIT_PROJECT"
+  echo "FLAGSMITH_ADMIN_EMAIL=$FLAGSMITH_ADMIN_EMAIL"
+  echo "FLAGSMITH_ADMIN_PASSWORD=$FLAGSMITH_ADMIN_PASSWORD"
+} >> .env
 
 PROFILES="--profile $BACKEND"
 [ "$FRONTEND" = "none" ] || PROFILES="$PROFILES --profile $FRONTEND"
-
 STACK_LABEL="$BACKEND"; [ "$FRONTEND" = "none" ] || STACK_LABEL="$BACKEND + $FRONTEND"
-bold "Starting Flagsmith + $STACK_LABEL (first build can take a few minutes)…"
+TOTAL_STEPS=3; [ "$FRONTEND" = "none" ] || TOTAL_STEPS=4
+LOG="$DEST/.flagkit-start.log"
+: > "$LOG"
+
+# ---- progress helpers: a spinner with elapsed time, so long steps never look frozen
+STEP=0
+STEP_START=0
+SPIN_FRAMES='⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏'
+SPIN_I=0
+elapsed() { s=$(( $(date +%s) - STEP_START )); printf '%dm%02ds' $((s / 60)) $((s % 60)); }
+step_begin() {
+  STEP=$((STEP + 1)); STEP_LABEL="[$STEP/$TOTAL_STEPS] $1"; STEP_START=$(date +%s)
+  [ -t 1 ] || echo "  … $STEP_LABEL"
+}
+step_tick() { # draw the next spinner frame (interactive terminals only)
+  [ -t 1 ] || return 0
+  # shellcheck disable=SC2086
+  set -- $SPIN_FRAMES
+  SPIN_I=$(( (SPIN_I + 1) % $# ))
+  shift "$SPIN_I"
+  printf '\r  %s %s  %s ' "$1" "$STEP_LABEL" "$(elapsed)"
+}
+step_ok() {
+  if [ -t 1 ]; then printf '\r\033[K'; fi
+  printf '  ✔ %s  (%s)\n' "$STEP_LABEL" "$(elapsed)"
+}
+step_fail() { # step_fail "reason"
+  if [ -t 1 ]; then printf '\r\033[K'; fi
+  printf '  ✖ %s\n\n' "$STEP_LABEL" >&2
+  if [ -s "$LOG" ]; then echo "Last lines of $LOG:" >&2; tail -n 25 "$LOG" >&2; echo >&2; fi
+  die "$1"
+}
+# step_run "label" cmd...: run a command in the background (output -> $LOG) with a spinner
+step_run() {
+  step_begin "$1"; shift
+  "$@" >>"$LOG" 2>&1 &
+  pid=$!
+  while kill -0 "$pid" 2>/dev/null; do step_tick; sleep 0.3; done
+  if wait "$pid"; then step_ok; else step_fail "'$*' failed. Full log: $LOG"; fi
+}
+# step_wait "label" timeout_seconds check_fn: poll check_fn (0 = done, 2 = give up) with a spinner
+step_wait() {
+  step_begin "$1"; limit="$2"; check="$3"
+  while :; do
+    rc=0; "$check" || rc=$?
+    if [ "$rc" -eq 0 ]; then step_ok; return 0; fi
+    if [ "$rc" -eq 2 ]; then step_fail "$CHECK_ERROR"; fi
+    if [ $(( $(date +%s) - STEP_START )) -ge "$limit" ]; then step_fail "timed out after $(elapsed). $CHECK_HINT"; fi
+    step_tick; sleep 0.5
+  done
+}
+
+echo
+bold "Starting $PROJECT_NAME ($STACK_LABEL, $MODE)"
+echo "  The first run takes a few minutes while images build; later runs are much faster."
+echo "  Detailed output: $LOG"
+echo
+
+# Only one project runs at a time (they share ports): stop any other stack.
+# shellcheck disable=SC2086
+docker compose $ALL_PROFILES stop $ALL_APP_SERVICES >/dev/null 2>&1 || true
 STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 # shellcheck disable=SC2086
-docker compose $PROFILES up -d --build --remove-orphans
+step_run "Building and starting containers" docker compose $PROFILES up -d --build --remove-orphans
 
 # ---- 6. wait for THIS run's bootstrap -----------------------------------------
 # Otherwise a backend still holding a previous project's keys would look healthy.
-printf "Seeding Flagsmith project '%s'" "$PROJECT_NAME"
-SEEDED="no"
-for _ in $(seq 1 120); do
-  LOGS="$(docker compose logs --no-log-prefix --since "$STARTED_AT" bootstrap 2>/dev/null || true)"
-  if printf '%s' "$LOGS" | grep -q "Done ✔"; then SEEDED="yes"; echo " ✔"; break; fi
-  if [ "$(printf '%s\n' "$LOGS" | grep -c "FAILED")" -ge 3 ]; then
-    echo
-    printf '%s\n' "$LOGS" | grep "FAILED" | tail -1 >&2
-    die "bootstrap keeps failing (see above). Logs: docker compose logs bootstrap"
+bootstrap_done() {
+  logs="$(docker compose logs --no-log-prefix --since "$STARTED_AT" bootstrap 2>/dev/null || true)"
+  if printf '%s' "$logs" | grep -q "Done ✔"; then return 0; fi
+  if [ "$(printf '%s\n' "$logs" | grep -c "FAILED")" -ge 3 ]; then
+    CHECK_ERROR="bootstrap keeps failing: $(printf '%s\n' "$logs" | grep FAILED | tail -1 | sed 's/^\[bootstrap\] //'). Logs: docker compose logs bootstrap"
+    return 2
   fi
-  printf "."
-  sleep 2
-done
-[ "$SEEDED" = "yes" ] || die "bootstrap did not finish in time. Logs: docker compose logs bootstrap"
+  return 1
+}
+CHECK_HINT="Logs: docker compose logs bootstrap"
+step_wait "Seeding Flagsmith (admin, project, flags, keys, webhook)" 240 bootstrap_done
 sleep 6 # backends re-read the shared config every 5s
 # Frontends read the client-side key once at startup: restart so they pick up this project's key.
-[ "$FRONTEND" = "none" ] || docker compose --profile "$FRONTEND" restart "$FRONTEND-frontend" >/dev/null 2>&1
+if [ "$FRONTEND" != "none" ]; then docker compose --profile "$FRONTEND" restart "$FRONTEND-frontend" >>"$LOG" 2>&1; fi
 
 # ---- 7. wait until the app is reachable ---------------------------------------
+backend_ready() { curl -s http://localhost:4000/api/health 2>/dev/null | grep -q '"flagsmithConnected":true'; }
+frontend_ready() { curl -s -o /dev/null -w '%{http_code}' "http://localhost:$PORT/" 2>/dev/null | grep -q '^200$'; }
 if command -v curl >/dev/null 2>&1; then
-  printf "Waiting for the %s backend to connect to Flagsmith" "$BACKEND"
-  HEALTHY="no"
-  for _ in $(seq 1 90); do
-    if curl -s http://localhost:4000/api/health 2>/dev/null | grep -q '"flagsmithConnected":true'; then HEALTHY="yes"; echo " ✔"; break; fi
-    printf "."
-    sleep 2
-  done
-  [ "$HEALTHY" = "yes" ] || { echo; die "the $BACKEND backend did not become healthy. Logs: docker compose --profile $BACKEND logs $BACKEND-backend"; }
-
+  CHECK_HINT="Logs: docker compose --profile $BACKEND logs $BACKEND-backend"
+  step_wait "Connecting the $BACKEND backend to Flagsmith" 300 backend_ready
   if [ "$FRONTEND" != "none" ]; then
     PORT=5173; [ "$FRONTEND" = "nextjs" ] && PORT=3000
-    printf "Waiting for the %s frontend" "$FRONTEND"
-    for _ in $(seq 1 60); do
-      if curl -s -o /dev/null -w '%{http_code}' "http://localhost:$PORT/" 2>/dev/null | grep -q '^200$'; then echo " ✔"; break; fi
-      printf "."
-      sleep 2
-    done
+    CHECK_HINT="Logs: docker compose --profile $FRONTEND logs $FRONTEND-frontend"
+    step_wait "Starting the $FRONTEND frontend" 180 frontend_ready
   fi
 fi
 
 echo
-bold "FlagKit is up: $PROJECT_NAME ($BACKEND + $FRONTEND, $MODE)"
+bold "FlagKit is up: $PROJECT_NAME ($STACK_LABEL, $MODE)"
 case "$FRONTEND" in
   react) echo "  App:         http://localhost:5173" ;;
   nextjs) echo "  App:         http://localhost:3000" ;;
