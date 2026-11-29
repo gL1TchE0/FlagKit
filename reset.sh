@@ -16,7 +16,7 @@ command -v docker >/dev/null 2>&1 || die "Docker is not installed"
 docker info >/dev/null 2>&1 || die "Docker is not running. Start Docker Desktop and try again"
 
 ALL_PROFILES=""
-for p in express python rust go java dotnet ruby php elixir react nextjs; do ALL_PROFILES="$ALL_PROFILES --profile $p"; done
+for p in express python rust go java dotnet ruby php elixir react nextjs vanilla; do ALL_PROFILES="$ALL_PROFILES --profile $p"; done
 
 bold "FlagKit: full reset"
 echo "This permanently deletes:"

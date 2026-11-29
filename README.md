@@ -1,12 +1,12 @@
 # FlagKit
 
-A zero-config starter platform around **self-hosted [Flagsmith](https://flagsmith.com)**. Run one command, pick a **backend** in any of the 9 languages Flagsmith has an official server SDK for (Node.js, Python, Rust, Go, Java, .NET, Ruby, PHP, Elixir) and a **frontend** (React or Next.js), and you get Flagsmith, a seeded project and a running app wired for live feature flags.
+A zero-config starter platform around **self-hosted [Flagsmith](https://flagsmith.com)**. Run one command, pick a **backend** in any of the 9 languages Flagsmith has an official server SDK for (Node.js, Python, Rust, Go, Java, .NET, Ruby, PHP, Elixir) and a **frontend** (React, Next.js or plain JavaScript), and you get Flagsmith, a seeded project and a running app wired for live feature flags.
 
 ```
                     ┌────────────────────── docker compose ──────────────────────┐
   Browser           │  Flagsmith (:8000) ── webhook ──▶ Backend (:4000)            │
   React (:5173)  ◀──┼──────────── SSE flag_update ──── any of 9 backends        │
-  or Next (:3000)   │                                  server-side local eval      │
+  Next.js (:3000)   │                                  server-side local eval      │
      └ flagsmith JS ┼─▶ client-side flags              (flags cached in RAM)       │
        SDK          │  bootstrap: admin, org, project, flags, segment, keys, webhook│
                     └─────────────────────────────────────────────────────────────┘
@@ -27,7 +27,7 @@ That's the only command. It asks you, in order:
 
 1. **Project name**: a folder in `workspace/`. If it already exists, you can start it as it is or replace it.
 2. **Backend**: Node.js (Express + MongoDB), Python (FastAPI), Rust (Axum), Go (net/http), Java (Javalin), .NET (ASP.NET Core), Ruby (Sinatra), PHP or Elixir (Plug + Bandit)
-3. **Frontend**: React (Vite), Next.js, or None (API only)
+3. **Frontend**: React, Next.js, JavaScript (no framework), or None (API only)
 4. **Template**: Minimal (light bulb) or Full Showcase (Mission Control)
 5. **Flagsmith admin email** (press Enter for `admin@flagkit.dev`)
 
@@ -35,7 +35,7 @@ The first run builds images (~4–5 minutes); after that it's much faster. When 
 
 | What | Where |
 | --- | --- |
-| App | React: http://localhost:5173 · Next.js: http://localhost:3000 |
+| App | React or JavaScript: http://localhost:5173 · Next.js: http://localhost:3000 |
 | API | http://localhost:4000/api/health · `/api/flags` |
 | Flagsmith dashboard | http://localhost:8000. The login is printed by `start.sh` (and saved in `.env`) |
 | Your code | `./workspace/<project>/backend` and `./workspace/<project>/frontend` |
@@ -112,10 +112,10 @@ stop.sh                      stop a project or everything
 reset.sh                     full reset back to a fresh clone (asks to confirm)
 docker-compose.yml           Flagsmith + Postgres + bootstrap, plus profiles:
                              backends express|python|rust|go|java|dotnet|ruby|php|elixir,
-                             frontends react|nextjs
+                             frontends react|nextjs|vanilla
 templates/backends/          express/ (Node.js + MongoDB), python-fastapi/, rust-axum/, go/, java/,
                              dotnet/, ruby/, php/, elixir/
-templates/frontends/         react/ (Vite), nextjs/
+templates/frontends/         react/ (Vite), nextjs/, vanilla/ (plain JavaScript + Vite)
 templates/schemas/           flags.minimal.json, flags.showcase.json
 bootstrap/                   zero-click seeder (seed.js, segments.js)
 cli/                         flags:sync / flags:pull and the shared Management API client
@@ -144,7 +144,7 @@ cd workspace/<project>/backend && cargo run                         # Rust
 cd workspace/<project>/backend && go run .                          # Go
 # Java: mvn package && java -jar target/flagkit.jar · .NET: dotnet run · Ruby: bundle exec puma
 # PHP: composer install && php -S 0.0.0.0:4000 index.php · Elixir: mix run --no-halt
-cd workspace/<project>/frontend && npm install && npm run dev       # React (:5173) or Next.js (:3000)
+cd workspace/<project>/frontend && npm install && npm run dev       # React / JavaScript (:5173) or Next.js (:3000)
 ```
 
 Each one reads its keys from `workspace/<project>/.env`. For webhooks to reach a host process, register `http://host.docker.internal:4000/...` and add that host to `SSRF_ALLOWED_HOSTS`.

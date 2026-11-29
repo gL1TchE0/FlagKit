@@ -7,7 +7,7 @@ We are refactoring our existing repository (`https://github.com/gL1TchE0/flagsmi
 
 When a developer runs `./start.sh` (no arguments; everything is asked via prompts), they choose a project name, then:
 1. **Backend** (every language with an official Flagsmith server SDK): `1) Node.js` (Express + MongoDB), `2) Python` (FastAPI), `3) Rust` (Axum), `4) Go` (net/http), `5) Java` (Javalin), `6) .NET` (ASP.NET Core), `7) Ruby` (Sinatra + Puma), `8) PHP` (built-in server), `9) Elixir` (Plug + Bandit)
-2. **Frontend:** `1) React` (Vite, :5173), `2) Next.js` (:3000), `3) None` (API only). Any frontend works with any backend: all backends implement the same API.
+2. **Frontend:** `1) React` (Vite, :5173), `2) Next.js` (:3000), `3) JavaScript` (no framework, Vite, :5173), `4) None` (API only). Any frontend works with any backend: all backends implement the same API.
 3. **Template Complexity:**
    - `1) Minimal ("Blank Canvas")`: Database/SDK connection + safe offline defaults + **1 Boolean flag (`demo_feature`)** lighting a "Hello, Flagsmith" bulb, an ultra-clean boilerplate ready to build a real app on immediately.
    - `2) Full Showcase` *(Default)*: Mission Control: demonstrates **all 4 Flagsmith data types** (`Boolean`, `String`, `Number`, `JSON`) + **User Identity & Segments** + **Server Local Evaluation** + **Webhook → SSE Hot-Reload**, kept in a **minimalist, clean single-page UI** (no bloated dashboards or heavy CSS).
@@ -22,7 +22,7 @@ flagsmith-mern/
 ├── start.sh                    # Zero-dependency POSIX interactive launcher (prompts: project, backend, frontend, template)
 ├── stop.sh                     # Stop a project or everything
 ├── reset.sh                    # Full reset (projects, Flagsmith + MongoDB data, .env) after typing "reset"
-├── docker-compose.yml          # Shared Postgres + Flagsmith + Bootstrap; profiles express|python|rust + react|nextjs
+├── docker-compose.yml          # Shared Postgres + Flagsmith + Bootstrap; profiles <backend> + react|nextjs|vanilla
 ├── .env.example                # Shared environment variable contract
 ├── shared/
 │   └── flags.schema.json       # Single source of truth for flags & offline fallback defaults
@@ -36,7 +36,8 @@ flagsmith-mern/
 │   │   └── go/ java/ dotnet/ ruby/ php/ elixir/   # single entry point each; Mission Control routes enable when the schema has `launch_enabled`
 │   ├── frontends/
 │   │   ├── react/              # Vite + React (App.minimal.jsx & App.showcase.jsx)
-│   │   └── nextjs/             # Next.js App Router (same App.minimal.jsx & App.showcase.jsx as client components)
+│   │   ├── nextjs/             # Next.js App Router (same App.minimal.jsx & App.showcase.jsx as client components)
+│   │   └── vanilla/            # Plain JavaScript + Vite, no framework (app.minimal.js & app.showcase.js)
 │   └── schemas/                # flags.minimal.json & flags.showcase.json
 ├── workspace/<project>/        # Generated: backend/, frontend/, flags.schema.json, .env (git-ignored)
 └── README.md                   # Clean architecture diagram & 60-second quickstart
@@ -80,7 +81,7 @@ Each FlagKit project gets **its own Flagsmith organisation** (`FlagKit: <project
 4. **REST API Auth Header:**
    - Management API calls in `bootstrap/` and `cli/` use `Authorization: Api-Key <ADMIN_API_TOKEN>` against `/api/v1/...`.
 5. **UI Simplicity Mandate:**
-   - Keep `templates/frontends/*` **ultra-clean and minimalist** (single centered container `max-width: 640px`, clean basic borders, system font, zero heavy drawers/sidebars, ~50–60 lines for `App.minimal.jsx` and ~110–130 lines for `App.showcase.jsx`).
+   - Keep `templates/frontends/*` **ultra-clean and minimalist** (single centered container `max-width: 640px`, clean basic borders, system font, zero heavy drawers/sidebars, ~50–60 lines for `App.minimal.jsx` and ~110–130 lines for `App.showcase.jsx`; the plain-JavaScript versions may be slightly longer since they update the DOM by hand).
 6. **Zero Host Runtime Dependency in `start.sh`:**
    - `start.sh` must be pure POSIX shell (`#!/usr/bin/env bash`) using only `cp`, `sed`, and `docker compose --profile <backend> --profile <frontend> up -d --build` so Python/Rust users do NOT need Node installed locally.
 7. **Resilient Boot:**

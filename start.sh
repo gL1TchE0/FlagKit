@@ -74,8 +74,12 @@ if [ "$SCAFFOLD" = "yes" ]; then
     6) BACKEND=dotnet ;; 7) BACKEND=ruby ;; 8) BACKEND=php ;; 9) BACKEND=elixir ;;
   esac
   echo
-  case "$(choose "Frontend" 1 "React    (Vite)            http://localhost:5173" "Next.js                    http://localhost:3000" "None     (API only)")" in
-    1) FRONTEND=react ;; 2) FRONTEND=nextjs ;; 3) FRONTEND=none ;;
+  case "$(choose "Frontend" 1 \
+    "React                        http://localhost:5173" \
+    "Next.js                      http://localhost:3000" \
+    "JavaScript (no framework)    http://localhost:5173" \
+    "None       (API only)")" in
+    1) FRONTEND=react ;; 2) FRONTEND=nextjs ;; 3) FRONTEND=vanilla ;; 4) FRONTEND=none ;;
   esac
   echo
   case "$(choose "Template" 2 "Minimal        \"Hello, Flagsmith\" light bulb: one boolean flag" "Full Showcase  Mission Control: all 4 flag types, segments, live kill switch")" in
@@ -83,7 +87,7 @@ if [ "$SCAFFOLD" = "yes" ]; then
   esac
 fi
 case "$BACKEND" in express | python | rust | go | java | dotnet | ruby | php | elixir) ;; *) die "unknown backend '$BACKEND' in $DEST/.flagkit-meta" ;; esac
-case "$FRONTEND" in react | nextjs | none) ;; *) die "unknown frontend '$FRONTEND' in $DEST/.flagkit-meta" ;; esac
+case "$FRONTEND" in react | nextjs | vanilla | none) ;; *) die "unknown frontend '$FRONTEND' in $DEST/.flagkit-meta" ;; esac
 
 # ---- 3. admin account ----------------------------------------------------------
 EXISTING_EMAIL="$(sed -n 's/^FLAGSMITH_ADMIN_EMAIL=//p' .env 2>/dev/null | tail -1)"
@@ -132,7 +136,10 @@ if [ "$SCAFFOLD" = "yes" ]; then
     rust) cp "$DEST/backend/main_$MODE.rs" "$DEST/backend/src/main.rs" ;;
     *) ;; # single entry point: it enables the Mission Control routes when flags.schema.json has launch_enabled
   esac
-  [ "$FRONTEND" = "none" ] || cp "$DEST/frontend/src/App.$MODE.jsx" "$DEST/frontend/src/App.jsx"
+  case "$FRONTEND" in
+    react | nextjs) cp "$DEST/frontend/src/App.$MODE.jsx" "$DEST/frontend/src/App.jsx" ;;
+    vanilla) cp "$DEST/frontend/src/app.$MODE.js" "$DEST/frontend/src/app.js" ;;
+  esac
 
   # The mode's flags become this project's flags.schema.json.
   cp "templates/schemas/flags.$MODE.json" "$DEST/flags.schema.json"
@@ -148,7 +155,7 @@ fi
 
 # ---- 5. boot ------------------------------------------------------------------
 ALL_BACKENDS="express python rust go java dotnet ruby php elixir"
-ALL_FRONTENDS="react nextjs"
+ALL_FRONTENDS="react nextjs vanilla"
 ALL_PROFILES=""; ALL_APP_SERVICES="mongodb"
 for b in $ALL_BACKENDS; do ALL_PROFILES="$ALL_PROFILES --profile $b"; ALL_APP_SERVICES="$ALL_APP_SERVICES $b-backend"; done
 for f in $ALL_FRONTENDS; do ALL_PROFILES="$ALL_PROFILES --profile $f"; ALL_APP_SERVICES="$ALL_APP_SERVICES $f-frontend"; done
@@ -269,7 +276,7 @@ fi
 echo
 bold "FlagKit is up: $PROJECT_NAME ($STACK_LABEL, $MODE)"
 case "$FRONTEND" in
-  react) echo "  App:         http://localhost:5173" ;;
+  react | vanilla) echo "  App:         http://localhost:5173" ;;
   nextjs) echo "  App:         http://localhost:3000" ;;
 esac
 echo "  API:         http://localhost:4000/api/health  ·  /api/flags"

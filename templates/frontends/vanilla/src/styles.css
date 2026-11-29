@@ -1,0 +1,89 @@
+/* ---- Shared ---------------------------------------------------------------- */
+:root {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: #e2e8f0;
+  background: #0b1020;
+}
+body { margin: 0; }
+h1 { margin: 0; font-size: 1.4rem; letter-spacing: 0.02em; }
+code { font-size: 0.9em; background: rgba(148, 163, 184, 0.15); padding: 1px 6px; border-radius: 4px; }
+button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid #334155; background: transparent; color: inherit; padding: 8px 14px; }
+button:disabled { cursor: not-allowed; opacity: 0.45; }
+.small { font-size: 0.85rem; }
+.muted { color: #94a3b8; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; vertical-align: middle; }
+.dot.on { background: #22c55e; }
+
+/* ---- Minimal: the light bulb ------------------------------------------------ */
+.room { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 24px; transition: background 0.6s; }
+.room.dark { background: #0b1020; }
+.room.lit { background: radial-gradient(circle at 50% 35%, #3b2f12 0%, #17140c 45%, #0b0a07 100%); }
+.room h1 { font-size: 2.4rem; transition: color 0.6s, text-shadow 0.6s; }
+.room.dark h1 { color: #475569; }
+.room.lit h1 { color: #fef3c7; text-shadow: 0 0 24px rgba(251, 191, 36, 0.6); }
+.subtitle { margin: 0; color: #94a3b8; }
+.status { margin: 0; font-size: 0.85rem; color: #64748b; }
+
+.bulb { width: 180px; height: auto; overflow: visible; }
+.bulb .halo { transition: opacity 0.6s; }
+.bulb .glass { stroke-width: 3; transition: fill 0.6s, stroke 0.6s; }
+.bulb .filament { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; transition: stroke 0.6s; }
+.bulb .base { fill: #64748b; }
+.bulb.on .halo { opacity: 1; }
+.bulb.on .glass { fill: #fef3c7; stroke: #fbbf24; }
+.bulb.on .filament { stroke: #f59e0b; }
+.bulb.off .halo { opacity: 0; }
+.bulb.off .glass { fill: #1e293b; stroke: #334155; }
+.bulb.off .filament { stroke: #475569; }
+
+/* ---- Showcase: Mission Control ----------------------------------------------- */
+.container { max-width: 640px; margin: 40px auto; padding: 0 16px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 0; }
+.mission h1 { text-transform: uppercase; font-size: 1.1rem; letter-spacing: 0.18em; color: #cbd5e1; }
+
+.toggle { display: flex; border: 1px solid #334155; border-radius: 999px; overflow: hidden; }
+.toggle button { border: 0; border-radius: 0; padding: 6px 16px; }
+.toggle button.active { background: #e2e8f0; color: #0f172a; }
+
+.sky {
+  position: relative; height: 340px; overflow: hidden; border: 1px solid #1e293b; border-radius: 14px;
+  /* Tiled star layers with different sizes give a dense, non-repeating-looking sky. */
+  background-image:
+    radial-gradient(circle at 23px 31px, #fff 1.2px, transparent 2px),
+    radial-gradient(circle at 71px 83px, #cbd5e1 1px, transparent 1.8px),
+    radial-gradient(circle at 131px 47px, #fff 1.5px, transparent 2.4px),
+    radial-gradient(circle at 41px 121px, #94a3b8 1px, transparent 1.8px),
+    radial-gradient(circle at 97px 13px, #e2e8f0 1.1px, transparent 2px),
+    radial-gradient(circle at 160px 140px, #fff 0.9px, transparent 1.6px),
+    linear-gradient(#020617, #0f172a 70%, #1e293b);
+  background-size: 157px 143px, 109px 131px, 211px 173px, 89px 151px, 233px 97px, 263px 199px, 100% 100%;
+}
+.pad { position: absolute; bottom: 0; left: 0; right: 0; height: 22px; background: #334155; border-top: 3px solid #475569; }
+.legend { margin: 8px 0 0; font-size: 0.78rem; color: #64748b; text-align: center; }
+.legend code { color: #94a3b8; }
+.rocket { position: absolute; left: 50%; bottom: 16px; width: 112px; transform: translateX(-50%); transition: transform 2.8s cubic-bezier(0.55, 0, 0.9, 0.4); }
+.rocket path, .rocket circle, .rocket text { transition: fill 0.6s; }
+.rocket .flame { opacity: 0; transform-origin: 50% 75%; }
+.rocket text { font-family: system-ui, "Segoe UI", sans-serif; text-rendering: geometricPrecision; letter-spacing: 0.04em; }
+.rocket.counting .flame { opacity: 0.7; animation: flicker 0.15s infinite alternate; }
+.rocket.liftoff { transform: translate(-50%, -480px); }
+.rocket.liftoff .flame { opacity: 1; animation: flicker 0.08s infinite alternate; }
+.rocket.aborted, .rocket.scrubbed { animation: shake 0.4s 2; }
+@keyframes flicker { from { transform: scaleY(0.85); } to { transform: scaleY(1.15); } }
+@keyframes shake { 25% { margin-left: -4px; } 75% { margin-left: 4px; } }
+
+.readout { font: 700 2rem ui-monospace, "Cascadia Code", Consolas, monospace; letter-spacing: 0.06em; }
+.readout.go { color: #4ade80; }
+.readout.nogo, .readout.aborted, .readout.scrubbed { color: #f87171; }
+.readout.counting { color: #fbbf24; }
+.readout.liftoff { color: #38bdf8; }
+button.primary { background: #2563eb; border-color: #2563eb; color: #fff; font-weight: 600; }
+.message { margin: -4px 0 8px; color: #fca5a5; font-size: 0.9rem; }
+
+.log { list-style: none; padding: 0; margin: 8px 0 0; border-top: 1px solid #1e293b; }
+.log li { display: flex; gap: 6px; padding: 8px 0; border-bottom: 1px solid #1e293b; font-size: 0.9rem; }
+.log time { margin-left: auto; color: #64748b; font-size: 0.8rem; }
+
+footer { margin-top: 18px; text-align: center; }
+details { margin-top: 8px; text-align: left; }
+pre { background: #020617; color: #cbd5e1; padding: 12px; border-radius: 8px; overflow: auto; font-size: 0.75rem; }
