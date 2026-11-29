@@ -1,15 +1,16 @@
-# FlagKit — Multi-Stack Platform for Self-Hosted Flagsmith
+# FlagKit — Multi-Stack Starter Templates for Self-Hosted Flagsmith
 
 > **Track 03: Build on Open Source Flagsmith**  
-> *"Getting Flagsmith running is where you start, not the project itself. Build the thing you wished existed while you were setting it up, and package it so others can use it without asking you how."*
+> *"Run Flagsmith yourself and build around it: an integration, a dashboard, a plugin or a starter template."*
 
 ---
 
 ## Table of Contents
 - [1. Overview & Motivation](#1-overview--motivation)
+  - [What FlagKit Provides: Production-Ready Starter Templates](#what-flagkit-provides)
 - [2. Track 03 & Evaluation Criteria](#2-track-03--evaluation-criteria)
 - [3. Architecture & Data Flow](#3-architecture--data-flow)
-- [4. Getting Started](#4-getting-started)
+- [4. Getting Started (Scaffolding a Starter Template)](#4-getting-started-scaffolding-a-starter-template)
 - [5. Flagsmith Implementation](#5-flagsmith-implementation)
   - [Dual-Key Architecture](#dual-key-architecture)
   - [Supported Flag Data Types](#supported-flag-data-types)
@@ -40,9 +41,18 @@ Self-hosted [Flagsmith](https://flagsmith.com) provides an open-source feature-f
 6. **Schema Drift**: Maintaining flag identifiers across the dashboard, server guards, and client components without static type generation often introduces runtime errors.
 
 ### What FlagKit Provides
-**FlagKit is a polyglot starter platform built entirely around unmodified, self-hosted open-source Flagsmith.**
+**FlagKit is a starter template platform built around unmodified, self-hosted open-source Flagsmith.**
 
-Using a single interactive script (`./start.sh`), developers can select a backend (from 9 supported languages) and a frontend (React, Next.js, or plain JavaScript). FlagKit boots Flagsmith alongside PostgreSQL and the task processor, seeds all required resources (organisations, projects, keys, flags, segments, and webhooks), and provisions a running application wired for real-time feature flags.
+Directly answering the Track 03 prompt (*"build around it: an integration, a dashboard, a plugin or a starter template"*), FlagKit scaffolds complete, production-ready starter templates for any framework combination.
+
+Instead of being locked to a single framework or a bare-bones light bulb, FlagKit generates a fully wired project in `./workspace/<project_name>/` with your choice of backend, frontend, and starter template:
+
+1. **Minimal ("Blank Canvas") Starter Template**:
+   - A clean baseline designed to start building your own application immediately.
+   - Includes database and SDK connectivity health checks plus one boolean flag (`demo_feature`) proving client-side evaluation without excess code.
+2. **Full Showcase ("Mission Control") Starter Template**:
+   - A complete reference application demonstrating all 4 Flagsmith data types, server-side local evaluation guards, segment overrides, and live SSE hot-reloading.
+   - Ideal for learning and testing advanced Flagsmith patterns before writing production features.
 
 ---
 
@@ -90,7 +100,7 @@ Using a single interactive script (`./start.sh`), developers can select a backen
 
 ---
 
-## 4. Getting Started
+## 4. Getting Started (Scaffolding a Starter Template)
 
 ### Prerequisites
 * **Docker** (Docker Desktop or Docker Engine)
