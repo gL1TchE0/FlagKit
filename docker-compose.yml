@@ -143,7 +143,12 @@ services:
       # exempts only this alias.)
       FLAGSMITH_WEBHOOK_URL: http://backend.flagkit.local:4000/api/flagsmith/webhook
       FLAGKIT_ENV_FILE: /repo/.env
+      FLAGKIT_PROJECT_ENV_FILE: /repo/${PROJECT_DIR:-workspace/mern}/.env
       FLAGKIT_CONFIG_FILE: /config/flagkit.env
+      FLAGKIT_PROJECT: ${FLAGKIT_PROJECT:-FlagKit Starter}
+      FLAGKIT_SCHEMA_PATH: /repo/${PROJECT_DIR:-workspace/mern}/flags.schema.json
+      FLAGSMITH_ADMIN_EMAIL: ${FLAGSMITH_ADMIN_EMAIL:-admin@flagkit.dev}
+      FLAGSMITH_ADMIN_PASSWORD: ${FLAGSMITH_ADMIN_PASSWORD:-}
     volumes:
       - .:/repo
       - flagkit-config:/config
@@ -153,7 +158,7 @@ services:
 
   # ---------------------------------------------------------------------------
   # Stacks: pick ONE with `./start.sh` (or `docker compose --profile <name> up`).
-  # Each builds from ./workspace/<stack>, which start.sh copies from templates/.
+  # Each builds from ./${PROJECT_DIR}, which start.sh copies from templates/.
   # ---------------------------------------------------------------------------
 
   # ---- MERN (profile: mern) --------------------------------------------------
@@ -175,8 +180,8 @@ services:
   mern-backend:
     profiles: [mern]
     build:
-      context: .
-      dockerfile: workspace/mern/backend/Dockerfile
+      context: ${PROJECT_DIR:-./workspace/mern}
+      dockerfile: backend/Dockerfile
     <<: *flagkit-backend
     environment:
       <<: *flagkit-backend-env
@@ -190,8 +195,8 @@ services:
   mern-frontend:
     profiles: [mern]
     build:
-      context: .
-      dockerfile: workspace/mern/frontend/Dockerfile
+      context: ${PROJECT_DIR:-./workspace/mern}
+      dockerfile: frontend/Dockerfile
     restart: unless-stopped
     ports:
       - 5173:5173
@@ -209,8 +214,8 @@ services:
   python-backend:
     profiles: [python]
     build:
-      context: .
-      dockerfile: workspace/python/Dockerfile
+      context: ${PROJECT_DIR:-./workspace/python}
+      dockerfile: Dockerfile
     <<: *flagkit-backend
     depends_on:
       bootstrap:
@@ -220,8 +225,8 @@ services:
   rust-backend:
     profiles: [rust]
     build:
-      context: .
-      dockerfile: workspace/rust/Dockerfile
+      context: ${PROJECT_DIR:-./workspace/rust}
+      dockerfile: Dockerfile
     <<: *flagkit-backend
     depends_on:
       bootstrap:

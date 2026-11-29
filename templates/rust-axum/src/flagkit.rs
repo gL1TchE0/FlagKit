@@ -27,19 +27,27 @@ pub fn now_ms() -> u64 {
 }
 
 /// process.env first, then the shared env file (re-read on every call).
-/// The binary runs from <repo>/workspace/rust, so the repo root is ../..
 pub fn config(key: &str, default: &str) -> String {
     if let Ok(v) = env::var(key) {
         if !v.is_empty() {
             return v;
         }
     }
-    let path = env::var("FLAGKIT_ENV_FILE").unwrap_or_else(|_| "../../.env".into());
-    if let Ok(text) = fs::read_to_string(path) {
-        for line in text.lines() {
-            if let Some((name, value)) = line.split_once('=') {
-                if name.trim() == key {
-                    return value.trim().trim_matches(|c| c == '"' || c == '\'').to_string();
+    let candidates = [
+        env::var("FLAGKIT_ENV_FILE").unwrap_or_default(),
+        ".env".into(),
+        "../../.env".into(),
+    ];
+    for path in &candidates {
+        if path.is_empty() {
+            continue;
+        }
+        if let Ok(text) = fs::read_to_string(path) {
+            for line in text.lines() {
+                if let Some((name, value)) = line.split_once('=') {
+                    if name.trim() == key {
+                        return value.trim().trim_matches(|c| c == '"' || c == '\'').to_string();
+                    }
                 }
             }
         }
@@ -48,9 +56,23 @@ pub fn config(key: &str, default: &str) -> String {
 }
 
 fn load_schema() -> Map<String, Value> {
-    let path = env::var("FLAGKIT_SCHEMA_PATH").unwrap_or_else(|_| "../../shared/flags.schema.json".into());
-    let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("cannot read schema {path}: {e}"));
-    serde_json::from_str(&text).expect("shared/flags.schema.json is not valid JSON")
+    let custom = env::var("FLAGKIT_SCHEMA_PATH").unwrap_or_default();
+    let candidates = [
+        custom.as_str(),
+        "flags.schema.json",
+        "../../shared/flags.schema.json",
+    ];
+    for path in &candidates {
+        if path.is_empty() {
+            continue;
+        }
+        if let Ok(text) = fs::read_to_string(path) {
+            if let Ok(val) = serde_json::from_str(&text) {
+                return val;
+            }
+        }
+    }
+    panic!("Could not find or parse flags.schema.json");
 }
 
 /// Raw Flagsmith value -> schema type (JSON strings parsed, numbers cast).

@@ -1,0 +1,8 @@
+{
+  "demo_feature": {
+    "type": "boolean",
+    "defaultEnabled": true,
+    "defaultValue": null,
+    "description": "Minimal mode: proves the SDK + database connection"
+  }
+}

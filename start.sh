@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# FlagKit launcher: pick a stack + template mode, then boot everything.
+# FlagKit launcher: pick stack, template mode, project name, and admin user, then boot everything.
 #
-#   ./start.sh                         interactive
-#   ./start.sh mern showcase           non-interactive (stack: mern|python|rust, mode: minimal|showcase)
-#   ./start.sh rust minimal -y         also overwrite an existing workspace without asking
+#   ./start.sh                                  interactive
+#   ./start.sh mern showcase my-app             non-interactive
+#   ./start.sh python minimal my-api admin@test.com -y
 #
-# Needs only bash + Docker (no Node/Python/Rust on the host).
+# Needs only bash + Docker (no Node/Python/Rust required on the host).
 set -eu
 cd "$(dirname "$0")"
 
@@ -18,8 +18,16 @@ docker info >/dev/null 2>&1 || die "Docker is not running. Start Docker Desktop 
 
 STACK="${1:-}"
 MODE="${2:-}"
+PROJECT_NAME="${3:-}"
+ADMIN_EMAIL="${4:-}"
 YES="no"
 for arg in "$@"; do [ "$arg" = "-y" ] && YES="yes"; done
+
+# Strip -y from positional args if passed early
+[ "$STACK" = "-y" ] && STACK=""
+[ "$MODE" = "-y" ] && MODE=""
+[ "$PROJECT_NAME" = "-y" ] && PROJECT_NAME=""
+[ "$ADMIN_EMAIL" = "-y" ] && ADMIN_EMAIL=""
 
 # ---- 1. choose stack ----------------------------------------------------------
 if [ -z "$STACK" ]; then
@@ -39,7 +47,7 @@ case "$STACK" in
 esac
 
 # ---- 2. choose mode -----------------------------------------------------------
-if [ -z "$MODE" ] || [ "$MODE" = "-y" ]; then
+if [ -z "$MODE" ]; then
   bold "Template mode"
   echo "  1) Minimal        blank canvas: SDK + DB wiring + one boolean flag (demo_feature)"
   echo "  2) Full Showcase  all 4 flag types, user segments, webhook -> SSE hot reload"
@@ -49,8 +57,47 @@ if [ -z "$MODE" ] || [ "$MODE" = "-y" ]; then
 fi
 case "$MODE" in minimal | showcase) ;; *) die "unknown mode '$MODE' (use minimal or showcase)" ;; esac
 
-# ---- 3. copy the template into ./workspace/<stack> ----------------------------
-DEST="workspace/$STACK"
+# ---- 3. choose project name ---------------------------------------------------
+if [ -z "$PROJECT_NAME" ]; then
+  bold "Project details"
+  DEFAULT_NAME="flagkit-$STACK"
+  printf "Project name (subfolder in workspace/) [%s]: " "$DEFAULT_NAME"
+  read -r name_choice
+  PROJECT_NAME="${name_choice:-$DEFAULT_NAME}"
+fi
+# Sanitize project name (alphanumeric, hyphens, underscores)
+PROJECT_NAME="$(printf '%s' "$PROJECT_NAME" | LC_ALL=C tr -cd 'a-zA-Z0-9_-')"
+[ -n "$PROJECT_NAME" ] || die "Project name cannot be empty"
+
+# ---- 4. choose admin credentials ----------------------------------------------
+EXISTING_EMAIL="$(sed -n 's/^FLAGSMITH_ADMIN_EMAIL=//p' .env 2>/dev/null | tail -1)"
+EXISTING_PASSWORD="$(sed -n 's/^FLAGSMITH_ADMIN_PASSWORD=//p' .env 2>/dev/null | tail -1)"
+DEFAULT_EMAIL="${EXISTING_EMAIL:-admin@flagkit.dev}"
+
+if [ -z "$ADMIN_EMAIL" ]; then
+  printf "Admin username / email [%s]: " "$DEFAULT_EMAIL"
+  read -r email_choice
+  ADMIN_EMAIL="${email_choice:-$DEFAULT_EMAIL}"
+fi
+
+# Reuse existing password if matching email, else generate a fresh password
+if [ "$ADMIN_EMAIL" = "$EXISTING_EMAIL" ] && [ -n "$EXISTING_PASSWORD" ]; then
+  ADMIN_PASSWORD="$EXISTING_PASSWORD"
+else
+  ADMIN_PASSWORD="Fk-$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 16)9a!"
+fi
+
+bold "Configuration Summary:"
+echo "  Stack:          $STACK"
+echo "  Mode:           $MODE"
+echo "  Project Name:   $PROJECT_NAME"
+echo "  Project Folder: ./workspace/$PROJECT_NAME"
+echo "  Admin Email:    $ADMIN_EMAIL"
+echo "  Admin Password: $ADMIN_PASSWORD"
+echo
+
+# ---- 5. copy template into ./workspace/<project-name> -------------------------
+DEST="workspace/$PROJECT_NAME"
 COPY="yes"
 if [ -d "$DEST" ] && [ "$YES" != "yes" ]; then
   printf "%s already exists. Replace it with a fresh %s template? Your edits there will be lost [y/N]: " "$DEST" "$MODE"
@@ -74,19 +121,48 @@ if [ "$COPY" = "yes" ]; then
     python) cp "$DEST/main_$MODE.py" "$DEST/main.py" ;;
     rust) cp "$DEST/main_$MODE.rs" "$DEST/src/main.rs" ;;
   esac
-  echo "$MODE" > "$DEST/.flagkit-mode"
-  echo "Copied $TEMPLATE -> $DEST ($MODE)"
+
+  # Copy the mode-specific flag schema directly into the project root
+  cp "templates/schemas/flags.$MODE.json" "$DEST/flags.schema.json"
+
+  # Write metadata inside the project folder
+  cat > "$DEST/.flagkit-meta" <<EOF
+STACK=$STACK
+MODE=$MODE
+PROJECT_NAME=$PROJECT_NAME
+CREATED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+EOF
+
+  echo "Scaffolded $DEST with $MODE flags.schema.json"
 fi
 
-# ---- 4. boot ------------------------------------------------------------------
-# Only one stack runs at a time (they share port 4000): stop the others.
+# ---- 6. boot ------------------------------------------------------------------
+# Stop any conflicting stack containers sharing port 4000
 docker compose --profile mern --profile python --profile rust \
   stop mern-backend mern-frontend mongodb python-backend rust-backend >/dev/null 2>&1 || true
 
-bold "Starting Flagsmith + bootstrap + $STACK (first build can take a few minutes)…"
+export PROJECT_DIR="$DEST"
+export PROJECT_NAME="$PROJECT_NAME"
+export FLAGKIT_PROJECT="$PROJECT_NAME"
+export FLAGSMITH_ADMIN_EMAIL="$ADMIN_EMAIL"
+export FLAGSMITH_ADMIN_PASSWORD="$ADMIN_PASSWORD"
+
+# Update/append project configuration to .env for subsequent CLI/docker runs
+touch .env
+sed -i.bak '/^PROJECT_DIR=/d;/^PROJECT_NAME=/d;/^FLAGKIT_PROJECT=/d;/^FLAGSMITH_ADMIN_EMAIL=/d;/^FLAGSMITH_ADMIN_PASSWORD=/d' .env 2>/dev/null || true
+rm -f .env.bak
+cat >> .env <<EOF
+PROJECT_DIR=$PROJECT_DIR
+PROJECT_NAME=$PROJECT_NAME
+FLAGKIT_PROJECT=$FLAGKIT_PROJECT
+FLAGSMITH_ADMIN_EMAIL=$FLAGSMITH_ADMIN_EMAIL
+FLAGSMITH_ADMIN_PASSWORD=$FLAGSMITH_ADMIN_PASSWORD
+EOF
+
+bold "Starting Flagsmith + bootstrap + $PROJECT_NAME ($STACK) …"
 docker compose --profile "$STACK" up -d --build
 
-# ---- 5. wait until the backend has Flagsmith keys -----------------------------
+# ---- 7. wait until the backend has Flagsmith keys -----------------------------
 if command -v curl >/dev/null 2>&1; then
   printf "Waiting for the %s backend to connect to Flagsmith" "$STACK"
   for _ in $(seq 1 90); do
@@ -100,11 +176,12 @@ if command -v curl >/dev/null 2>&1; then
   echo
 fi
 
-PASSWORD="$(sed -n 's/^FLAGSMITH_ADMIN_PASSWORD=//p' .env 2>/dev/null | tail -1)"
-bold "FlagKit is up: $STACK ($MODE)"
+bold "FlagKit is up: $PROJECT_NAME ($STACK / $MODE)"
 [ "$STACK" = "mern" ] && echo "  App:        http://localhost:5173"
 echo "  API:        http://localhost:4000/api/health   ·   /api/flags"
-echo "  Flagsmith:  http://localhost:8000   (admin@flagkit.dev / ${PASSWORD:-see FLAGSMITH_ADMIN_PASSWORD in .env})"
-echo "  Your code:  ./$DEST"
+echo "  Flagsmith:  http://localhost:8000   (login: $ADMIN_EMAIL / $ADMIN_PASSWORD)"
+echo "  Project:    Flagsmith Project '$PROJECT_NAME'"
+echo "  Code:       ./$DEST"
+echo "  Flag Schema: ./$DEST/flags.schema.json"
 echo
-echo "Toggle a flag in Flagsmith and watch it update live. Logs: docker compose --profile $STACK logs -f"
+echo "Logs: docker compose --profile $STACK logs -f"

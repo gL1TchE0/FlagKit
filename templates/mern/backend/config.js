@@ -12,9 +12,13 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-// This file lives at <repo>/workspace/mern/backend (or templates/mern/backend).
+// This file lives at <project-dir>/backend (e.g. workspace/<project-name>/backend).
+const PROJECT_ROOT = path.resolve(__dirname, "..");
 const REPO_ROOT = path.resolve(__dirname, "../../..");
-const ENV_FILE = process.env.FLAGKIT_ENV_FILE || path.join(REPO_ROOT, ".env");
+const DEFAULT_ENV = fs.existsSync(path.join(PROJECT_ROOT, ".env"))
+  ? path.join(PROJECT_ROOT, ".env")
+  : path.join(REPO_ROOT, ".env");
+const ENV_FILE = process.env.FLAGKIT_ENV_FILE || DEFAULT_ENV;
 
 /** Minimal KEY=VALUE parser (ignores comments/blank lines, strips quotes). */
 function parseEnvFile(text) {
@@ -52,7 +56,12 @@ function getConfig() {
     flagsmithServerKey: get("FLAGSMITH_SERVER_KEY", "") || null,
     flagsmithRefreshSeconds: Number(get("FLAGSMITH_REFRESH_SECONDS", 30)),
     webhookSecret: get("FLAGSMITH_WEBHOOK_SECRET", "") || null,
-    schemaPath: get("FLAGKIT_SCHEMA_PATH", path.join(REPO_ROOT, "shared/flags.schema.json")),
+    schemaPath: get(
+      "FLAGKIT_SCHEMA_PATH",
+      fs.existsSync(path.join(PROJECT_ROOT, "flags.schema.json"))
+        ? path.join(PROJECT_ROOT, "flags.schema.json")
+        : path.join(REPO_ROOT, "shared/flags.schema.json")
+    ),
   };
 }
 

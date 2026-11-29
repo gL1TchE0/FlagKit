@@ -14,7 +14,11 @@ const path = require("node:path");
 const { connect } = require("./lib/context");
 const { loadSchema, SCHEMA_PATH } = require("./lib/schema");
 
-const OUT_FILE = path.resolve(__dirname, "../shared/flags.types.d.ts");
+const OUT_FILE =
+  process.env.FLAGKIT_TYPES_PATH ||
+  (process.env.FLAGKIT_SCHEMA_PATH
+    ? path.join(path.dirname(process.env.FLAGKIT_SCHEMA_PATH), "flags.types.d.ts")
+    : path.resolve(__dirname, "../shared/flags.types.d.ts"));
 const SCHEMA_FILE = SCHEMA_PATH;
 
 // ---- value -> TypeScript type ------------------------------------------------

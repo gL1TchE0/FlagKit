@@ -31,6 +31,7 @@ const cfg = {
   hostUrl: env("FLAGSMITH_HOST_URL", env("FLAGSMITH_URL", "http://localhost:8000")), // as reached from the host
   webhookUrl: env("FLAGSMITH_WEBHOOK_URL", "http://host.docker.internal:4000/api/flagsmith/webhook"),
   envFile: ENV_FILE,
+  projectEnvFile: process.env.FLAGKIT_PROJECT_ENV_FILE || null,
   configFile: process.env.FLAGKIT_CONFIG_FILE || null,
   organisation: env("FLAGKIT_ORGANISATION", "FlagKit"),
   project: env("FLAGKIT_PROJECT", "FlagKit Starter"),
@@ -40,9 +41,10 @@ const cfg = {
 
 const log = (msg) => console.log(`[bootstrap] ${msg}`);
 
-/** Merge-writes values into the host .env and (in Docker) the shared config volume. */
+/** Merge-writes values into the host .env, project .env, and (in Docker) the shared config volume. */
 function persist(values) {
   writeEnvFile(cfg.envFile, values);
+  if (cfg.projectEnvFile) writeEnvFile(cfg.projectEnvFile, values);
   if (cfg.configFile) writeEnvFile(cfg.configFile, values);
 }
 
@@ -186,11 +188,11 @@ async function main() {
   const adminApiToken = await ensureAdminApiToken(userApi, org.id, existing.ADMIN_API_TOKEN);
   persist({ ADMIN_API_TOKEN: adminApiToken });
   const api = new FlagsmithApi(cfg.flagsmithUrl, { apiKey: adminApiToken });
-  const project = await findOrCreate("Project", await api.listProjects(org.id), (p) => p.name === cfg.project, () =>
-    api.createProject(cfg.project, org.id),
+  const project = await findOrCreate("Project", await userApi.listProjects(org.id), (p) => p.name === cfg.project, () =>
+    userApi.createProject(cfg.project, org.id),
   );
-  const environment = await findOrCreate("Environment", await api.listEnvironments(project.id), (e) => e.name === cfg.environment, () =>
-    api.createEnvironment(cfg.environment, project.id),
+  const environment = await findOrCreate("Environment", await userApi.listEnvironments(project.id), (e) => e.name === cfg.environment, () =>
+    userApi.createEnvironment(cfg.environment, project.id),
   );
 
   const results = await syncSchema(api, { projectId: project.id, environmentKey: environment.api_key, schema });
@@ -223,7 +225,7 @@ async function main() {
   };
 
   persist(values);
-  log(`Wrote keys to ${[cfg.envFile, cfg.configFile].filter(Boolean).join(" and ")}`);
+  log(`Wrote keys to ${[cfg.envFile, cfg.projectEnvFile, cfg.configFile].filter(Boolean).join(" and ")}`);
 
   log("Done ✔");
   log(`  Flagsmith dashboard: ${cfg.hostUrl}  (login: ${admin.email} / see FLAGSMITH_ADMIN_PASSWORD in .env)`);

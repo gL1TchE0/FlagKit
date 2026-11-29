@@ -1,15 +1,14 @@
-# FlagKit MERN frontend (Vite dev server). Built from ./workspace/mern/frontend.
-# BUILD CONTEXT = REPO ROOT (needs shared/flags.schema.json for offline defaults).
+# FlagKit MERN frontend (Vite dev server).
+# Build context is the project folder inside workspace/ (e.g. workspace/<project-name>).
 FROM node:20-alpine
 WORKDIR /app
 
-COPY shared ./shared
-COPY workspace/mern/frontend/package.json workspace/mern/frontend/package-lock.json ./workspace/mern/frontend/
-RUN cd workspace/mern/frontend && npm ci
-COPY workspace/mern/frontend ./workspace/mern/frontend
+COPY flags.schema.json ./
+COPY frontend/package.json frontend/package-lock.json ./frontend/
+RUN cd frontend && npm ci
+COPY frontend ./frontend
 
-WORKDIR /app/workspace/mern/frontend
-# No repo-root .env inside the image; the key comes from the config volume.
-ENV FLAGKIT_ENV_DIR=/app/workspace/mern/frontend
+WORKDIR /app/frontend
+ENV FLAGKIT_ENV_DIR=/app/frontend
 EXPOSE 5173
 CMD ["sh", "docker-entrypoint.sh"]

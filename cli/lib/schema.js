@@ -5,7 +5,10 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-const SCHEMA_PATH = process.env.FLAGKIT_SCHEMA_PATH || path.resolve(__dirname, "../../shared/flags.schema.json");
+const DEFAULT_PATH = process.env.PROJECT_DIR
+  ? path.resolve(__dirname, "../../", process.env.PROJECT_DIR, "flags.schema.json")
+  : path.resolve(__dirname, "../../shared/flags.schema.json");
+const SCHEMA_PATH = process.env.FLAGKIT_SCHEMA_PATH || DEFAULT_PATH;
 const VALID_TYPES = new Set(["string", "boolean", "number", "json"]);
 
 function loadSchema(file = SCHEMA_PATH) {

@@ -1,0 +1,30 @@
+{
+  "enable_notes_api": {
+    "type": "boolean",
+    "defaultEnabled": true,
+    "defaultValue": null,
+    "description": "Backend kill-switch for POST /api/notes (server-side local evaluation)"
+  },
+  "welcome_banner": {
+    "type": "string",
+    "defaultEnabled": true,
+    "defaultValue": "Welcome to FlagKit Starter!",
+    "description": "Top banner text, evaluated directly by the frontend client SDK"
+  },
+  "max_note_length": {
+    "type": "number",
+    "defaultEnabled": true,
+    "defaultValue": 100,
+    "description": "Max note length: live counter on the frontend + validation on the backend"
+  },
+  "ui_theme_config": {
+    "type": "json",
+    "defaultEnabled": true,
+    "defaultValue": {
+      "title": "Starter Notes",
+      "accent": "#2563eb",
+      "showTimestamps": true
+    },
+    "description": "Remote UI config (title, accent, showTimestamps); Pro users get a segment override"
+  }
+}

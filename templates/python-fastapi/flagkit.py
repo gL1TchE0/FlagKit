@@ -23,10 +23,13 @@ from flagsmith import Flagsmith
 
 log = logging.getLogger("flagkit")
 
-# This file lives at <repo>/workspace/python (or templates/python-fastapi).
+# This file lives at <project-dir> (e.g. workspace/<project-name>).
+PROJECT_ROOT = Path(__file__).resolve().parent
 REPO_ROOT = Path(__file__).resolve().parents[2]
-ENV_FILE = Path(os.environ.get("FLAGKIT_ENV_FILE", REPO_ROOT / ".env"))
-SCHEMA = json.loads(Path(os.environ.get("FLAGKIT_SCHEMA_PATH", REPO_ROOT / "shared/flags.schema.json")).read_text())
+default_env = PROJECT_ROOT / ".env" if (PROJECT_ROOT / ".env").exists() else REPO_ROOT / ".env"
+ENV_FILE = Path(os.environ.get("FLAGKIT_ENV_FILE", default_env))
+default_schema = PROJECT_ROOT / "flags.schema.json" if (PROJECT_ROOT / "flags.schema.json").exists() else REPO_ROOT / "shared/flags.schema.json"
+SCHEMA = json.loads(Path(os.environ.get("FLAGKIT_SCHEMA_PATH", default_schema)).read_text())
 
 
 def config(key: str, default: str = "") -> str:
