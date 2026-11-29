@@ -30,7 +30,7 @@ export interface FlagValues {
    */
   mission_name: string;
   /**
-   * Countdown length before ignition (backend local evaluation, pushed to the browser over SSE)
+   * Countdown length before ignition (backend local evaluation, pushed over SSE). Turn it OFF to launch instantly
    * @origin schema + Flagsmith
    */
   countdown_seconds: number;
