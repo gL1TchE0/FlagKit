@@ -88,10 +88,10 @@ fi
 if [ "$TARGET" = "all" ]; then
   bold "Stopping all FlagKit containers (Flagsmith, backends, frontends, databases)..."
   if [ "$REMOVE_VOLUMES" = "yes" ]; then
-    docker compose --profile mern --profile python --profile rust down -v
+    docker compose --profile express --profile python --profile rust --profile react --profile nextjs down -v --remove-orphans
     echo "All containers and volumes stopped and removed."
   else
-    docker compose --profile mern --profile python --profile rust down
+    docker compose --profile express --profile python --profile rust --profile react --profile nextjs down --remove-orphans
     echo "All FlagKit containers stopped."
   fi
   exit 0
@@ -108,39 +108,36 @@ if [ ! -f "$META_FILE" ]; then
   fi
 fi
 
-STACK=""
+BACKEND=""
+FRONTEND=""
 if [ -f "$META_FILE" ]; then
-  STACK="$(sed -n 's/^STACK=//p' "$META_FILE" | tr -d '\r')"
+  BACKEND="$(sed -n 's/^BACKEND=//p' "$META_FILE" | tr -d '')"
+  FRONTEND="$(sed -n 's/^FRONTEND=//p' "$META_FILE" | tr -d '')"
+  case "$(sed -n 's/^STACK=//p' "$META_FILE" | tr -d '')" in # older projects
+    mern) BACKEND="${BACKEND:-express}"; FRONTEND="${FRONTEND:-react}" ;;
+    python) BACKEND="${BACKEND:-python}" ;;
+    rust) BACKEND="${BACKEND:-rust}" ;;
+  esac
 fi
 
-bold "Stopping project '$TARGET'${STACK:+ (stack: $STACK)}..."
+bold "Stopping project '$TARGET'${BACKEND:+ ($BACKEND${FRONTEND:+ + $FRONTEND})}..."
 
-case "$STACK" in
-  mern)
-    CONTAINERS=$(docker ps -q --filter "name=mern-backend" --filter "name=mern-frontend" --filter "name=mongodb")
-    ;;
-  python)
-    CONTAINERS=$(docker ps -q --filter "name=python-backend")
-    ;;
-  rust)
-    CONTAINERS=$(docker ps -q --filter "name=rust-backend")
-    ;;
-  *)
-    # Fallback: find any container matching stack or project name
-    CONTAINERS=$(docker ps -q --filter "name=$TARGET" --filter "name=mern-backend" --filter "name=python-backend" --filter "name=rust-backend")
-    ;;
-esac
+# Only one project runs at a time, so its containers are the running app services.
+APP_FILTERS='--filter name=express-backend --filter name=python-backend --filter name=rust-backend --filter name=react-frontend --filter name=nextjs-frontend --filter name=mongodb --filter name=mern-backend --filter name=mern-frontend'
+# shellcheck disable=SC2086
+CONTAINERS=$(docker ps -q $APP_FILTERS)
 
 if [ -n "$CONTAINERS" ]; then
   docker stop $CONTAINERS >/dev/null
   echo "Stopped app containers for '$TARGET':"
-  docker ps -a --filter "id=$(echo $CONTAINERS | tr ' ' '\n' | paste -sd '|' -)" --format "  - {{.Names}} ({{.Status}})"
+  for c in $CONTAINERS; do docker ps -a --filter "id=$c" --format "  - {{.Names}} ({{.Status}})"; done
 else
   echo "No active app containers found specifically for '$TARGET'."
 fi
 
 # Check if other app containers are still running
-REMAINING_APPS=$(docker ps -q --filter "name=mern-backend" --filter "name=mern-frontend" --filter "name=python-backend" --filter "name=rust-backend")
+# shellcheck disable=SC2086
+REMAINING_APPS=$(docker ps -q $APP_FILTERS)
 
 if [ -z "$REMAINING_APPS" ]; then
   printf "No other apps are currently running. Stop shared Flagsmith & Postgres too? [Y/n]: "

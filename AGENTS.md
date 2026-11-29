@@ -5,12 +5,10 @@ We are refactoring our existing repository (`https://github.com/gL1TchE0/flagsmi
 
 **CRITICAL RULE:** Do **NOT** clone, fork, or modify Flagsmith's internal Django/React source code. All interaction happens via Flagsmith's public **REST Management API**, **Webhooks**, and official **SDKs**.
 
-When a developer runs `./start.sh`, they choose:
-1. **Framework Stack:**
-   - `1) MERN` (MongoDB + Express + React)
-   - `2) Python` (FastAPI)
-   - `3) Rust` (Axum)
-2. **Template Complexity:**
+When a developer runs `./start.sh` (no arguments; everything is asked via prompts), they choose a project name, then:
+1. **Backend:** `1) Node.js` (Express + MongoDB), `2) Python` (FastAPI), `3) Rust` (Axum)
+2. **Frontend:** `1) React` (Vite, :5173), `2) Next.js` (:3000), `3) None` (API only). Any frontend works with any backend: all backends implement the same API.
+3. **Template Complexity:**
    - `1) Minimal ("Blank Canvas")`: Database/SDK connection + safe offline defaults + **1 Boolean flag (`demo_feature`)** lighting a "Hello, Flagsmith" bulb, an ultra-clean boilerplate ready to build a real app on immediately.
    - `2) Full Showcase` *(Default)*: Mission Control: demonstrates **all 4 Flagsmith data types** (`Boolean`, `String`, `Number`, `JSON`) + **User Identity & Segments** + **Server Local Evaluation** + **Webhook → SSE Hot-Reload**, kept in a **minimalist, clean single-page UI** (no bloated dashboards or heavy CSS).
 
@@ -21,19 +19,24 @@ When a developer runs `./start.sh`, they choose:
 ```text
 flagsmith-mern/
 ├── AGENTS.md                   # Architectural contract & rules (Single source of truth)
-├── start.sh                    # Zero-dependency POSIX interactive launcher (stack + mode picker)
-├── docker-compose.yml          # Shared Postgres + Flagsmith + Bootstrap + Docker Profiles
+├── start.sh                    # Zero-dependency POSIX interactive launcher (prompts: project, backend, frontend, template)
+├── stop.sh                     # Stop a project or everything
+├── docker-compose.yml          # Shared Postgres + Flagsmith + Bootstrap; profiles express|python|rust + react|nextjs
 ├── .env.example                # Shared environment variable contract
 ├── shared/
 │   └── flags.schema.json       # Single source of truth for flags & offline fallback defaults
 ├── bootstrap/                  # Auto-seeds Flagsmith admin, project, flags, webhook & writes .env
 ├── cli/                        # Bidirectional sync CLI (`flags:sync` & `flags:pull` for TS/Py/Rust)
-├── templates/                  # Source templates copied into ./workspace/ by start.sh
-│   ├── mern/
-│   │   ├── backend/            # Express + MongoDB + Local Eval + Webhook/SSE Hub
-│   │   └── frontend/           # Vite + React (App.minimal.jsx & App.showcase.jsx)
-│   ├── python-fastapi/         # FastAPI + flagsmith Python SDK (main_minimal.py & main_showcase.py)
-│   └── rust-axum/              # Axum + flagsmith Rust crate (main_minimal.rs & main_showcase.rs)
+├── templates/                  # Source templates copied into ./workspace/<project>/ by start.sh
+│   ├── backends/
+│   │   ├── express/            # Express + MongoDB + Local Eval + Webhook/SSE Hub (server.minimal.js & server.showcase.js)
+│   │   ├── python-fastapi/     # FastAPI + flagsmith Python SDK (main_minimal.py & main_showcase.py)
+│   │   └── rust-axum/          # Axum + flagsmith Rust crate (main_minimal.rs & main_showcase.rs)
+│   ├── frontends/
+│   │   ├── react/              # Vite + React (App.minimal.jsx & App.showcase.jsx)
+│   │   └── nextjs/             # Next.js App Router (same App.minimal.jsx & App.showcase.jsx as client components)
+│   └── schemas/                # flags.minimal.json & flags.showcase.json
+├── workspace/<project>/        # Generated: backend/, frontend/, flags.schema.json, .env (git-ignored)
 └── README.md                   # Clean architecture diagram & 60-second quickstart
 ```
 
@@ -70,12 +73,12 @@ Each FlagKit project gets **its own Flagsmith organisation** (`FlagKit: <project
    - Always use named import: `const { Flagsmith } = require("flagsmith-nodejs");` (or `import { Flagsmith } from "flagsmith-nodejs";`). Never default-import.
 3. **Dual-Key Architecture (Mandatory in `Full Showcase`):**
    - Frontend React MUST evaluate `mission_name` and `rocket_livery` (and Minimal's `demo_feature`) directly using the **Client-Side Environment Key** (`VITE_FLAGSMITH_CLIENT_KEY`) via the `flagsmith` browser SDK.
-   - Backend Express MUST evaluate `launch_enabled` and `countdown_seconds` using the **Server-Side Environment Key** (`FLAGSMITH_SERVER_KEY`) with `enableLocalEvaluation: true`.
+   - Every backend (Express, FastAPI, Axum) MUST evaluate `launch_enabled` and `countdown_seconds` using the **Server-Side Environment Key** (`FLAGSMITH_SERVER_KEY`) with `enableLocalEvaluation: true`.
 4. **REST API Auth Header:**
    - Management API calls in `bootstrap/` and `cli/` use `Authorization: Api-Key <ADMIN_API_TOKEN>` against `/api/v1/...`.
 5. **UI Simplicity Mandate:**
-   - Keep `templates/mern/frontend/` **ultra-clean and minimalist** (single centered container `max-width: 640px`, clean basic borders, system font, zero heavy drawers/sidebars, ~50–60 lines for `App.minimal.jsx` and ~110–130 lines for `App.showcase.jsx`).
+   - Keep `templates/frontends/*` **ultra-clean and minimalist** (single centered container `max-width: 640px`, clean basic borders, system font, zero heavy drawers/sidebars, ~50–60 lines for `App.minimal.jsx` and ~110–130 lines for `App.showcase.jsx`).
 6. **Zero Host Runtime Dependency in `start.sh`:**
-   - `start.sh` must be pure POSIX shell (`#!/usr/bin/env bash`) using only `cp`, `sed`, and `docker compose --profile <stack> up -d --build` so Python/Rust users do NOT need Node installed locally.
+   - `start.sh` must be pure POSIX shell (`#!/usr/bin/env bash`) using only `cp`, `sed`, and `docker compose --profile <backend> --profile <frontend> up -d --build` so Python/Rust users do NOT need Node installed locally.
 7. **Resilient Boot:**
    - Implement retry loops with backoff when waiting for Flagsmith, Postgres, or MongoDB inside Docker—never crash permanently on startup.

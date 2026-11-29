@@ -2,15 +2,14 @@
   "name": "flagkit",
   "version": "0.1.0",
   "private": true,
-  "description": "Zero-config multi-stack (MERN / Python / Rust) starter around self-hosted Flagsmith",
+  "description": "Zero-config feature-flag starter on self-hosted Flagsmith: pick a backend (Node.js / Python / Rust) and a frontend (React / Next.js)",
   "scripts": {
     "start": "bash start.sh",
     "flags:sync": "node cli/sync-flags.js",
     "flags:pull": "node cli/pull-flags.js",
     "bootstrap": "node bootstrap/seed.js",
-    "dev:backend": "npm --prefix workspace/mern/backend run dev",
-    "dev:frontend": "npm --prefix workspace/mern/frontend run dev",
-    "down": "docker compose --profile mern --profile python --profile rust down"
+    "down": "docker compose --profile express --profile python --profile rust --profile react --profile nextjs down",
+    "stop": "bash stop.sh"
   },
   "engines": {
     "node": ">=20"

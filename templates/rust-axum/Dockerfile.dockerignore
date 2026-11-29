@@ -1,8 +1,0 @@
-**/node_modules
-**/target
-**/.env
-**/.env.*
-.git
-templates
-workspace/mern
-workspace/python

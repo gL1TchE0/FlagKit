@@ -1,0 +1,6 @@
+# Paths are relative to the build context (the project folder).
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+backend

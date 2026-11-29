@@ -1,9 +1,0 @@
-# Paths are relative to the build context (repo root).
-**/node_modules
-**/.env
-**/.env.*
-.git
-templates
-workspace/mern/frontend
-workspace/python
-workspace/rust

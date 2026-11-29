@@ -23,15 +23,28 @@ from flagsmith import Flagsmith
 
 log = logging.getLogger("flagkit")
 
-# This file lives at <project-dir> (e.g. workspace/<project-name>).
-PROJECT_ROOT = Path(__file__).resolve().parent
-# <repo>/workspace/<project> locally; inside Docker the code sits at /app (no repo above it).
-_parents = Path(__file__).resolve().parents
-REPO_ROOT = _parents[2] if len(_parents) > 2 else PROJECT_ROOT
-default_env = PROJECT_ROOT / ".env" if (PROJECT_ROOT / ".env").exists() else REPO_ROOT / ".env"
-ENV_FILE = Path(os.environ.get("FLAGKIT_ENV_FILE", default_env))
-default_schema = PROJECT_ROOT / "flags.schema.json" if (PROJECT_ROOT / "flags.schema.json").exists() else REPO_ROOT / "shared/flags.schema.json"
-SCHEMA = json.loads(Path(os.environ.get("FLAGKIT_SCHEMA_PATH", default_schema)).read_text())
+# This file lives at workspace/<project>/backend/ (or /app inside Docker).
+# The project's .env and flags.schema.json sit next to it or one level up;
+# the repo's shared/flags.schema.json is the last-resort fallback.
+HERE = Path(__file__).resolve().parent
+
+
+def _first_existing(*candidates: Path) -> Path | None:
+    return next((c for c in candidates if c.exists()), None)
+
+
+def _shared_schema() -> Path | None:
+    return _first_existing(*(p / "shared/flags.schema.json" for p in HERE.parents))
+
+
+ENV_FILE = Path(os.environ.get("FLAGKIT_ENV_FILE") or _first_existing(HERE / ".env", HERE.parent / ".env") or HERE / ".env")
+SCHEMA_FILE = Path(
+    os.environ.get("FLAGKIT_SCHEMA_PATH")
+    or _first_existing(HERE / "flags.schema.json", HERE.parent / "flags.schema.json")
+    or _shared_schema()
+    or HERE / "flags.schema.json"
+)
+SCHEMA = json.loads(SCHEMA_FILE.read_text())
 
 
 def config(key: str, default: str = "") -> str:

@@ -36,7 +36,7 @@ pub fn config(key: &str, default: &str) -> String {
     let candidates = [
         env::var("FLAGKIT_ENV_FILE").unwrap_or_default(),
         ".env".into(),
-        "../../.env".into(),
+        "../.env".into(), // workspace/<project>/.env when run from backend/
     ];
     for path in &candidates {
         if path.is_empty() {
@@ -60,7 +60,8 @@ fn load_schema() -> Map<String, Value> {
     let candidates = [
         custom.as_str(),
         "flags.schema.json",
-        "../../shared/flags.schema.json",
+        "../flags.schema.json", // workspace/<project>/flags.schema.json
+        "../../../shared/flags.schema.json",
     ];
     for path in &candidates {
         if path.is_empty() {

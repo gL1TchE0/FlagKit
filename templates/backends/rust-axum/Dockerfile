@@ -1,14 +1,14 @@
 # syntax=docker/dockerfile:1
-# FlagKit Rust (Axum).
-# Build context is the project folder inside workspace/ (e.g. workspace/<project-name>).
+# FlagKit Rust (Axum) backend.
+# Build context = the project folder (workspace/<project>), so the runtime
+# image can include the project's flags.schema.json.
 
 FROM rust:1-bookworm AS build
-WORKDIR /app
-COPY Cargo.toml Cargo.lock ./
-COPY src ./src
+WORKDIR /src
+COPY backend/ ./
 # Cache mounts keep crates + incremental builds between `docker compose up --build`s.
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
-    --mount=type=cache,target=/app/target \
+    --mount=type=cache,target=/src/target \
     cargo build --release && cp target/release/flagkit-rust /usr/local/bin/flagkit-rust
 
 FROM debian:bookworm-slim

@@ -48,7 +48,7 @@ x-flagsmith-env: &flagsmith-env
 x-flagkit-backend-env: &flagkit-backend-env
   FLAGSMITH_API_URL: http://flagsmith:8000/api/v1/
   FLAGKIT_ENV_FILE: /config/flagkit.env
-  CORS_ORIGIN: http://localhost:5173,http://127.0.0.1:5173
+  CORS_ORIGIN: http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000
 
 x-flagkit-backend: &flagkit-backend
   restart: unless-stopped
@@ -143,10 +143,10 @@ services:
       # exempts only this alias.)
       FLAGSMITH_WEBHOOK_URL: http://backend.flagkit.local:4000/api/flagsmith/webhook
       FLAGKIT_ENV_FILE: /repo/.env
-      FLAGKIT_PROJECT_ENV_FILE: /repo/${PROJECT_DIR:-workspace/mern}/.env
+      FLAGKIT_PROJECT_ENV_FILE: /repo/${PROJECT_DIR:-workspace/flagkit}/.env
       FLAGKIT_CONFIG_FILE: /config/flagkit.env
       FLAGKIT_PROJECT: ${FLAGKIT_PROJECT:-FlagKit Starter}
-      FLAGKIT_SCHEMA_PATH: /repo/${PROJECT_DIR:-workspace/mern}/flags.schema.json
+      FLAGKIT_SCHEMA_PATH: /repo/${PROJECT_DIR:-workspace/flagkit}/flags.schema.json
       FLAGSMITH_ADMIN_EMAIL: ${FLAGSMITH_ADMIN_EMAIL:-admin@flagkit.dev}
       FLAGSMITH_ADMIN_PASSWORD: ${FLAGSMITH_ADMIN_PASSWORD:-}
     volumes:
@@ -157,13 +157,16 @@ services:
         condition: service_healthy
 
   # ---------------------------------------------------------------------------
-  # Stacks: pick ONE with `./start.sh` (or `docker compose --profile <name> up`).
-  # Each builds from ./${PROJECT_DIR}, which start.sh copies from templates/.
+  # Stacks: ./start.sh picks ONE backend profile (express | python | rust) and
+  # optionally ONE frontend profile (react | nextjs). Every service builds from
+  # the project folder ./${PROJECT_DIR} (workspace/<project>), which start.sh
+  # scaffolds from templates/. All backends share the same API on :4000, so any
+  # frontend works with any backend.
   # ---------------------------------------------------------------------------
 
-  # ---- MERN (profile: mern) --------------------------------------------------
+  # ---- Backend: Node.js / Express + MongoDB (profile: express) ----------------
   mongodb:
-    profiles: [mern]
+    profiles: [express]
     image: mongo:7
     restart: unless-stopped
     ports:
@@ -177,10 +180,10 @@ services:
       retries: 20
       start_period: 10s
 
-  mern-backend:
-    profiles: [mern]
+  express-backend:
+    profiles: [express]
     build:
-      context: ${PROJECT_DIR:-./workspace/mern}
+      context: ${PROJECT_DIR:-./workspace/flagkit}
       dockerfile: backend/Dockerfile
     <<: *flagkit-backend
     environment:
@@ -192,42 +195,56 @@ services:
       bootstrap:
         condition: service_started
 
-  mern-frontend:
-    profiles: [mern]
+  # ---- Backend: Python / FastAPI (profile: python) ----------------------------
+  python-backend:
+    profiles: [python]
     build:
-      context: ${PROJECT_DIR:-./workspace/mern}
+      context: ${PROJECT_DIR:-./workspace/flagkit}
+      dockerfile: backend/Dockerfile
+    <<: *flagkit-backend
+    depends_on:
+      bootstrap:
+        condition: service_started
+
+  # ---- Backend: Rust / Axum (profile: rust) -----------------------------------
+  rust-backend:
+    profiles: [rust]
+    build:
+      context: ${PROJECT_DIR:-./workspace/flagkit}
+      dockerfile: backend/Dockerfile
+    <<: *flagkit-backend
+    depends_on:
+      bootstrap:
+        condition: service_started
+
+  # ---- Frontend: React + Vite on :5173 (profile: react) -----------------------
+  react-frontend:
+    profiles: [react]
+    build:
+      context: ${PROJECT_DIR:-./workspace/flagkit}
       dockerfile: frontend/Dockerfile
     restart: unless-stopped
     ports:
       - 5173:5173
     environment:
-      # Browser-side URLs: the React app runs in your browser, not the container.
+      # Browser-side URLs: the app runs in your browser, not the container.
       VITE_API_URL: http://localhost:4000
       VITE_FLAGSMITH_API_URL: http://localhost:8000/api/v1/
     volumes:
       # The entrypoint reads the client-side key from here.
       - flagkit-config:/config:ro
-    depends_on:
-      - mern-backend
 
-  # ---- Python / FastAPI (profile: python) -------------------------------------
-  python-backend:
-    profiles: [python]
+  # ---- Frontend: Next.js on :3000 (profile: nextjs) ---------------------------
+  nextjs-frontend:
+    profiles: [nextjs]
     build:
-      context: ${PROJECT_DIR:-./workspace/python}
-      dockerfile: Dockerfile
-    <<: *flagkit-backend
-    depends_on:
-      bootstrap:
-        condition: service_started
-
-  # ---- Rust / Axum (profile: rust) --------------------------------------------
-  rust-backend:
-    profiles: [rust]
-    build:
-      context: ${PROJECT_DIR:-./workspace/rust}
-      dockerfile: Dockerfile
-    <<: *flagkit-backend
-    depends_on:
-      bootstrap:
-        condition: service_started
+      context: ${PROJECT_DIR:-./workspace/flagkit}
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
+    ports:
+      - 3000:3000
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+      NEXT_PUBLIC_FLAGSMITH_API_URL: http://localhost:8000/api/v1/
+    volumes:
+      - flagkit-config:/config:ro

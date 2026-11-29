@@ -1,8 +1,0 @@
-**/node_modules
-**/__pycache__
-**/.env
-**/.env.*
-.git
-templates
-workspace/mern
-workspace/rust

@@ -10,7 +10,7 @@ import Bulb from "./art/Bulb";
 export default function App() {
   const [, rerender] = useState(0);
   const [flagsmithOk, setFlagsmithOk] = useState(false);
-  const [dbOk, setDbOk] = useState(false);
+  const [backendOk, setBackendOk] = useState(false);
   const [latency, setLatency] = useState(null);
 
   useEffect(() => {
@@ -20,8 +20,8 @@ export default function App() {
     const checkHealth = () =>
       fetch(`${API_URL}/api/health`)
         .then((r) => r.json())
-        .then((h) => setDbOk(Boolean(h.mongoConnected)))
-        .catch(() => setDbOk(false));
+        .then((h) => setBackendOk(h.status === "ok" && h.mongoConnected !== false))
+        .catch(() => setBackendOk(false));
     checkHealth();
     const timer = setInterval(checkHealth, 5000);
 
@@ -45,7 +45,7 @@ export default function App() {
         <code>demo_feature</code> is <strong>{on ? "ON" : "OFF"}</strong>. Flip it in Flagsmith (localhost:8000).
       </p>
       <p className="status">
-        <span className={dbOk ? "dot on" : "dot"} /> Database · <span className={flagsmithOk ? "dot on" : "dot"} /> Flagsmith
+        <span className={backendOk ? "dot on" : "dot"} /> Backend · <span className={flagsmithOk ? "dot on" : "dot"} /> Flagsmith
         {latency !== null && <> · switched {latency}ms after the webhook</>}
       </p>
     </main>
