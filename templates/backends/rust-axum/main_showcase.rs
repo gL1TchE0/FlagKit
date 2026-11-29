@@ -105,7 +105,12 @@ async fn launch(State(s): Shared, Json(body): Json<Value>) -> ApiResult {
     let record = json!({
         "id": s.next_id.fetch_add(1, Ordering::Relaxed),
         "mission": (if mission.is_empty() { "Hello Flagsmith".to_string() } else { mission }),
-        "countdownSeconds": evaluated["flags"]["countdown_seconds"]["value"].as_u64().unwrap_or(5),
+        // countdown_seconds OFF = instant launch
+        "countdownSeconds": (if evaluated["flags"]["countdown_seconds"]["enabled"] == true {
+            evaluated["flags"]["countdown_seconds"]["value"].as_u64().unwrap_or(5)
+        } else {
+            0
+        }),
         "role": (if body["role"] == "crew" { "crew" } else { "visitor" }),
         "createdAt": now_ms(),
     });

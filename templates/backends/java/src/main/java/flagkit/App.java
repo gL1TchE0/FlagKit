@@ -135,7 +135,10 @@ public final class App {
                     ObjectNode record = FlagService.JSON.createObjectNode();
                     record.put("id", launches.size() + 1);
                     record.put("mission", mission.isEmpty() ? "Hello Flagsmith" : mission);
-                    record.set("countdownSeconds", evaluated.path("countdown_seconds").path("value"));
+                    // countdown_seconds OFF = instant launch
+                    JsonNode countdown = evaluated.path("countdown_seconds");
+                    if (countdown.path("enabled").asBoolean(false)) record.set("countdownSeconds", countdown.path("value"));
+                    else record.put("countdownSeconds", 0);
                     record.put("role", "crew".equals(body.path("role").asText()) ? "crew" : "visitor");
                     record.put("createdAt", System.currentTimeMillis());
                     launches.add(record);

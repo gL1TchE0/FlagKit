@@ -89,11 +89,16 @@ case "$FRONTEND" in react | nextjs | none) ;; *) die "unknown frontend '$FRONTEN
 EXISTING_EMAIL="$(sed -n 's/^FLAGSMITH_ADMIN_EMAIL=//p' .env 2>/dev/null | tail -1)"
 EXISTING_PASSWORD="$(sed -n 's/^FLAGSMITH_ADMIN_PASSWORD=//p' .env 2>/dev/null | tail -1)"
 echo
-ADMIN_EMAIL="$(ask "Flagsmith admin email" "${EXISTING_EMAIL:-admin@flagkit.dev}")"
+bold "Flagsmith dashboard login"
+echo "  This is the account you'll use to sign in to Flagsmith at http://localhost:8000"
+echo "  (where you toggle the flags). Any email works; it never leaves your machine."
+ADMIN_EMAIL="$(ask "Admin email" "${EXISTING_EMAIL:-admin@flagkit.dev}")"
 if [ "$ADMIN_EMAIL" = "$EXISTING_EMAIL" ] && [ -n "$EXISTING_PASSWORD" ]; then
   ADMIN_PASSWORD="$EXISTING_PASSWORD"
+  PASSWORD_NOTE="reusing your existing password (from .env)"
 else
   ADMIN_PASSWORD="Fk-$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 16)9a!"
+  PASSWORD_NOTE="a new password was generated for you (shown at the end)"
 fi
 
 echo
@@ -102,7 +107,7 @@ echo "  Project:   $PROJECT_NAME  (./$DEST)"
 echo "  Backend:   $BACKEND"
 echo "  Frontend:  $FRONTEND"
 echo "  Template:  $MODE"
-echo "  Admin:     $ADMIN_EMAIL"
+echo "  Login:     $ADMIN_EMAIL  ($PASSWORD_NOTE)"
 echo
 
 # ---- 4. scaffold workspace/<project> from templates/ --------------------------
@@ -268,8 +273,14 @@ case "$FRONTEND" in
   nextjs) echo "  App:         http://localhost:3000" ;;
 esac
 echo "  API:         http://localhost:4000/api/health  ·  /api/flags"
-echo "  Flagsmith:   http://localhost:8000   (login: $ADMIN_EMAIL / $ADMIN_PASSWORD)"
-echo "               open project '$PROJECT_NAME' -> Development to toggle flags"
 echo "  Your code:   ./$DEST"
+echo
+bold "  ┌─ Flagsmith login ──────────────────────────────────────────"
+echo "  │  Open:      http://localhost:8000"
+echo "  │  Email:     $ADMIN_EMAIL"
+echo "  │  Password:  $ADMIN_PASSWORD"
+echo "  │  Then:      project '$PROJECT_NAME' -> Development -> Features"
+echo "  │  Saved in:  .env (FLAGSMITH_ADMIN_EMAIL / FLAGSMITH_ADMIN_PASSWORD)"
+bold "  └────────────────────────────────────────────────────────────"
 echo
 echo "Stop with ./stop.sh   ·   Logs: docker compose $PROFILES logs -f"

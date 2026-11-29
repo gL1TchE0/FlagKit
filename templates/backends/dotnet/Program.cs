@@ -97,7 +97,10 @@ if (flags.Schema.ContainsKey("launch_enabled"))
             {
                 ["id"] = launches.Count + 1,
                 ["mission"] = mission == "" ? "Hello Flagsmith" : mission,
-                ["countdownSeconds"] = evaluated!["countdown_seconds"]?["value"]?.DeepClone(),
+                // countdown_seconds OFF = instant launch
+                ["countdownSeconds"] = evaluated!["countdown_seconds"]?["enabled"]?.GetValue<bool>() == true
+                    ? evaluated["countdown_seconds"]?["value"]?.DeepClone()
+                    : 0,
                 ["role"] = body?["role"]?.GetValue<string>() == "crew" ? "crew" : "visitor",
                 ["createdAt"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
             };

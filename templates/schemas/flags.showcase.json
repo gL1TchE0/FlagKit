@@ -15,7 +15,7 @@
     "type": "number",
     "defaultEnabled": true,
     "defaultValue": 5,
-    "description": "Countdown length before ignition (backend local evaluation, pushed to the browser over SSE)"
+    "description": "Countdown length before ignition (backend local evaluation, pushed over SSE). Turn it OFF to launch instantly"
   },
   "rocket_livery": {
     "type": "json",

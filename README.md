@@ -52,7 +52,7 @@ Open Flagsmith → your project → **Development**, toggle a flag, and watch th
 | --- | --- | --- | --- |
 | `launch_enabled` | Boolean | **backend** (local eval) | Go/no-go at ignition (`POST /api/launch` → 403 when off). Turning it off mid-countdown aborts the launch |
 | `mission_name` | String | **frontend** (client SDK) | Name painted on the rocket |
-| `countdown_seconds` | Number | **backend** (local eval, pushed over SSE) | Countdown length |
+| `countdown_seconds` | Number | **backend** (local eval, pushed over SSE) | Countdown length. Turn it **off** to skip the countdown and launch instantly |
 | `rocket_livery` | JSON | **frontend** (client SDK) | Rocket colours `{ body, stripe, flame }`. **Crew** get a gold override via the `crew_members` segment |
 
 The **Visitor / Crew** switch calls `flagsmith.identify(id, { role })`. Crew members match the `crew_members` segment and their rocket turns gold.

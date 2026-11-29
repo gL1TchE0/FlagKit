@@ -5,7 +5,7 @@
  *
  *   mission_name       String   frontend client SDK       painted on the rocket
  *   rocket_livery      JSON     frontend SDK + segment    colours (crew gets gold)
- *   countdown_seconds  Number   backend local evaluation  countdown length (via SSE)
+ *   countdown_seconds  Number   backend local evaluation  countdown length (via SSE); OFF = instant launch
  *   launch_enabled     Boolean  backend local evaluation  go/no-go, re-checked at ignition
  *
  * Every change in Flagsmith arrives via webhook -> backend -> SSE -> re-render,
@@ -45,7 +45,9 @@ export default function App({ schema }) {
   const mission = flagsmith.hasFeature("mission_name") ? flagsmith.getValue("mission_name") || "" : "";
   const livery = getJson("rocket_livery", schema);
   // Number + Boolean flags: evaluated by the backend, pushed over SSE.
-  const countdown = Math.min(Math.max(backendFlags?.countdown_seconds?.value ?? 5, 1), 30);
+  // countdown_seconds OFF means "skip the countdown": launch immediately.
+  const countdownOn = backendFlags?.countdown_seconds?.enabled ?? true;
+  const countdown = countdownOn ? Math.min(Math.max(backendFlags?.countdown_seconds?.value ?? 5, 1), 30) : 0;
   const go = backendFlags?.launch_enabled?.enabled ?? true;
 
   // Kill switch flipped mid-countdown: abort immediately.
@@ -113,7 +115,7 @@ export default function App({ schema }) {
           <button className="primary" onClick={() => setPhase("idle")}>Reset pad</button>
         ) : (
           <button className="primary" onClick={startCountdown} disabled={busy || !go}>
-            {go ? `Launch (T-${countdown})` : "No-go: launch_enabled is OFF"}
+            {!go ? "No-go: launch_enabled is OFF" : countdown ? `Launch (T-${countdown})` : "Launch now (no countdown)"}
           </button>
         )}
       </div>

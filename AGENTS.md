@@ -55,7 +55,7 @@ flagsmith-mern/
 2. **`mission_name` (String: Direct Frontend SDK):** `defaultEnabled: true`, `defaultValue: "Hello Flagsmith"`
    - Painted on the rocket; evaluated **directly on the frontend** via the `flagsmith` JS Client SDK (`VITE_FLAGSMITH_CLIENT_KEY`), refreshed live on SSE webhook events.
 3. **`countdown_seconds` (Number: Backend Local Evaluation):** `defaultEnabled: true`, `defaultValue: 5`
-   - Countdown length before ignition, evaluated by the backend and pushed to the browser over SSE; recorded with each launch.
+   - Countdown length before ignition, evaluated by the backend and pushed to the browser over SSE; recorded with each launch. When the flag is OFF there is no countdown: the launch goes straight to ignition (recorded as 0).
 4. **`rocket_livery` (JSON: Remote Config + User Segment):** `defaultEnabled: true`
    - `defaultValue`: `{"body": "#e2e8f0", "stripe": "#2563eb", "flame": "#f97316"}`
    - Parsed as JSON on the frontend. The Visitor/Crew switch calls `flagsmith.identify(id, { role })`; the `crew_members` segment (`role = crew`) overrides it with a gold livery.

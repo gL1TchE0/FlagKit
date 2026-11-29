@@ -115,7 +115,9 @@ defmodule FlagKit.Router do
           r = %{
             id: length(launches) + 1,
             mission: if(mission == "", do: "Hello Flagsmith", else: mission),
-            countdownSeconds: get_in(flags, ["countdown_seconds", "value"]),
+            # countdown_seconds OFF = instant launch
+            countdownSeconds:
+              if(get_in(flags, ["countdown_seconds", "enabled"]), do: get_in(flags, ["countdown_seconds", "value"]), else: 0),
             role: if(params["role"] == "crew", do: "crew", else: "visitor"),
             createdAt: System.system_time(:millisecond)
           }

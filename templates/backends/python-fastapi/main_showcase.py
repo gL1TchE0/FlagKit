@@ -104,7 +104,9 @@ def list_launches():
 @app.post("/api/launch", status_code=201)
 def launch(body: LaunchIn, evaluated: dict = Depends(require_flag("launch_enabled"))):
     """Ignition at T-0: the go/no-go is re-checked here by server-side local evaluation."""
-    countdown = evaluated["countdown_seconds"]["value"] or SCHEMA["countdown_seconds"]["defaultValue"]
+    countdown_flag = evaluated["countdown_seconds"]
+    # countdown_seconds OFF = instant launch
+    countdown = (countdown_flag["value"] or SCHEMA["countdown_seconds"]["defaultValue"]) if countdown_flag["enabled"] else 0
     record = {
         "id": next(launch_ids),
         "mission": body.mission.strip()[:60] or SCHEMA["mission_name"]["defaultValue"],

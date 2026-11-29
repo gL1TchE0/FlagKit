@@ -130,7 +130,8 @@ switch ("$method $path") {
         $launches = flagkit_read_json('launches.json');
         $record = [
             'id' => count($launches) + 1, 'mission' => $mission === '' ? 'Hello Flagsmith' : $mission,
-            'countdownSeconds' => $flags['countdown_seconds']['value'] ?? null,
+            // countdown_seconds OFF = instant launch
+            'countdownSeconds' => ($flags['countdown_seconds']['enabled'] ?? false) ? ($flags['countdown_seconds']['value'] ?? null) : 0,
             'role' => ($input['role'] ?? '') === 'crew' ? 'crew' : 'visitor', 'createdAt' => flagkit_now_ms(),
         ];
         $launches[] = $record;

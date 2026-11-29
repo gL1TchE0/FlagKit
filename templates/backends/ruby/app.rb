@@ -101,7 +101,8 @@ class App < Sinatra::Base
       record = LAUNCH_LOCK.synchronize do
         LAUNCHES << {
           id: LAUNCHES.size + 1, mission: mission.empty? ? "Hello Flagsmith" : mission,
-          countdownSeconds: flags.dig("countdown_seconds", "value"),
+          # countdown_seconds OFF = instant launch
+          countdownSeconds: flags.dig("countdown_seconds", "enabled") ? flags.dig("countdown_seconds", "value") : 0,
           role: body["role"] == "crew" ? "crew" : "visitor", createdAt: now_ms
         }
         LAUNCHES.last

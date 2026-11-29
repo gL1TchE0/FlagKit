@@ -150,6 +150,9 @@ func main() {
 			var countdown any = 5
 			if f, ok := evaluated["countdown_seconds"].(map[string]any); ok {
 				countdown = f["value"]
+				if f["enabled"] != true {
+					countdown = 0 // countdown_seconds OFF = instant launch
+				}
 			}
 			mu.Lock()
 			record := map[string]any{"id": len(launches) + 1, "mission": mission, "countdownSeconds": countdown, "role": role, "createdAt": time.Now().UnixMilli()}

@@ -26,8 +26,13 @@ router.get("/launches", requireMongo, async (req, res) => {
 router.post("/launch", requireFlag("launch_enabled"), requireMongo, async (req, res) => {
   const mission = String(req.body?.mission ?? "").trim().slice(0, 60) || FLAG_SCHEMA.mission_name.defaultValue;
   const role = req.body?.role === "crew" ? "crew" : "visitor";
+  // countdown_seconds OFF = instant launch (0); otherwise its numeric value.
   const configured = req.flags.countdown_seconds?.value;
-  const countdownSeconds = Number.isFinite(configured) ? configured : FLAG_SCHEMA.countdown_seconds.defaultValue;
+  const countdownSeconds = !req.flags.countdown_seconds?.enabled
+    ? 0
+    : Number.isFinite(configured)
+      ? configured
+      : FLAG_SCHEMA.countdown_seconds.defaultValue;
 
   const launch = await Launch.create({ mission, countdownSeconds, role });
   res.status(201).json(launch.toPublic());
