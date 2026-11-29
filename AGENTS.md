@@ -21,6 +21,7 @@ flagsmith-mern/
 ├── AGENTS.md                   # Architectural contract & rules (Single source of truth)
 ├── start.sh                    # Zero-dependency POSIX interactive launcher (prompts: project, backend, frontend, template)
 ├── stop.sh                     # Stop a project or everything
+├── reset.sh                    # Full reset (projects, Flagsmith + MongoDB data, .env) after typing "reset"
 ├── docker-compose.yml          # Shared Postgres + Flagsmith + Bootstrap; profiles express|python|rust + react|nextjs
 ├── .env.example                # Shared environment variable contract
 ├── shared/

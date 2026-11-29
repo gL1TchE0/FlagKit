@@ -8,8 +8,9 @@
     "flags:sync": "node cli/sync-flags.js",
     "flags:pull": "node cli/pull-flags.js",
     "bootstrap": "node bootstrap/seed.js",
-    "down": "docker compose --profile express --profile python --profile rust --profile react --profile nextjs down",
-    "stop": "bash stop.sh"
+    "down": "docker compose --profile express --profile python --profile rust --profile go --profile java --profile dotnet --profile ruby --profile php --profile elixir --profile react --profile nextjs down",
+    "stop": "bash stop.sh",
+    "reset": "bash reset.sh"
   },
   "engines": {
     "node": ">=20"

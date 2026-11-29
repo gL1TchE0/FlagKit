@@ -283,4 +283,4 @@ echo "  │  Then:      project '$PROJECT_NAME' -> Development -> Features"
 echo "  │  Saved in:  .env (FLAGSMITH_ADMIN_EMAIL / FLAGSMITH_ADMIN_PASSWORD)"
 bold "  └────────────────────────────────────────────────────────────"
 echo
-echo "Stop with ./stop.sh   ·   Logs: docker compose $PROFILES logs -f"
+echo "Stop with ./stop.sh   ·   Start over with ./reset.sh   ·   Logs: docker compose $PROFILES logs -f"

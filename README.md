@@ -109,6 +109,7 @@ npm run flags:pull               # Flagsmith -> flags.types.d.ts (+ adds new rem
 ```
 start.sh                     interactive launcher (project, backend, frontend, template)
 stop.sh                      stop a project or everything
+reset.sh                     full reset back to a fresh clone (asks to confirm)
 docker-compose.yml           Flagsmith + Postgres + bootstrap, plus profiles:
                              backends express|python|rust|go|java|dotnet|ruby|php|elixir,
                              frontends react|nextjs
@@ -151,7 +152,10 @@ Each one reads its keys from `workspace/<project>/.env`. For webhooks to reach a
 ## Stop / reset
 
 ```bash
-./stop.sh                          # pick a project to stop (or all)
-npm run down                       # stop everything, keep data
-docker compose --profile express --profile python --profile rust --profile react --profile nextjs down -v && rm -f .env && rm -rf workspace   # full reset
+./stop.sh      # pick a project to stop (or all); your code and flags are kept
+./reset.sh     # full reset: back to a fresh clone (asks you to confirm)
 ```
+
+`./reset.sh` lists exactly what it will delete (your projects in `workspace/`, all Flagsmith and MongoDB data, and `.env`), and only continues if you type `reset`. It can optionally delete the built Docker images to free disk space. Your templates are never touched. Afterwards, `./start.sh` behaves like a first run.
+
+To reset just **one** project, run `./start.sh`, enter its name, and choose **Replace it with a fresh template**.
