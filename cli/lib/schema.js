@@ -12,6 +12,10 @@ const SCHEMA_PATH = process.env.FLAGKIT_SCHEMA_PATH || DEFAULT_PATH;
 const VALID_TYPES = new Set(["string", "boolean", "number", "json"]);
 
 function loadSchema(file = SCHEMA_PATH) {
+  if (!fs.existsSync(file)) {
+    const fallback = path.resolve(__dirname, "../../shared/flags.schema.json");
+    if (fs.existsSync(fallback)) file = fallback;
+  }
   const schema = JSON.parse(fs.readFileSync(file, "utf8"));
   for (const [name, def] of Object.entries(schema)) {
     if (!/^[a-z0-9_]+$/.test(name)) throw new Error(`Invalid flag name "${name}" (use lower_snake_case)`);

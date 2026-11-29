@@ -78,10 +78,14 @@ async function ensureAdmin(api, existing) {
     return { email, password, token: user.key };
   } catch (err) {
     if (err instanceof FlagsmithApiError && err.status === 400) {
-      throw new Error(
-        `Admin ${email} already exists but its password is unknown.\n` +
-          `  Set FLAGSMITH_ADMIN_PASSWORD in .env, or reset everything with \`docker compose down -v\`.`,
-      );
+      const msg = JSON.stringify(err.data || err.message);
+      if (msg.includes("already exists")) {
+        throw new Error(
+          `Admin ${email} already exists but its password is unknown.\n` +
+            `  Set FLAGSMITH_ADMIN_PASSWORD in .env, or reset everything with \`docker compose down -v\`.`,
+        );
+      }
+      throw new Error(`Failed to create admin ${email}: ${msg}`);
     }
     throw err;
   }

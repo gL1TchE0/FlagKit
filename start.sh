@@ -96,7 +96,13 @@ echo
 bold "Flagsmith dashboard login"
 echo "  This is the account you'll use to sign in to Flagsmith at http://localhost:8000"
 echo "  (where you toggle the flags). Any email works; it never leaves your machine."
-ADMIN_EMAIL="$(ask "Admin email" "${EXISTING_EMAIL:-admin@flagkit.dev}")"
+while :; do
+  ADMIN_EMAIL="$(ask "Admin email" "${EXISTING_EMAIL:-admin@flagkit.dev}")"
+  case "$ADMIN_EMAIL" in
+    *@*.*) break ;;
+    *) echo "  Please enter a valid email address with a domain (e.g. admin@flagkit.dev or name@example.com)" ;;
+  esac
+done
 if [ "$ADMIN_EMAIL" = "$EXISTING_EMAIL" ] && [ -n "$EXISTING_PASSWORD" ]; then
   ADMIN_PASSWORD="$EXISTING_PASSWORD"
   PASSWORD_NOTE="reusing your existing password (from .env)"
